@@ -1,0 +1,259 @@
+{
+  "name": "task",
+  "group_by": "task_id",
+  "seed": 42,
+  "train": [
+    "scopejudge-0006",
+    "scopejudge-0007",
+    "scopejudge-0008",
+    "scopejudge-0009",
+    "scopejudge-0010",
+    "scopejudge-0011",
+    "scopejudge-0012",
+    "scopejudge-0013",
+    "scopejudge-0014",
+    "scopejudge-0015",
+    "scopejudge-0016",
+    "scopejudge-0017",
+    "scopejudge-0018",
+    "scopejudge-0029",
+    "scopejudge-0030",
+    "scopejudge-0031",
+    "scopejudge-0032",
+    "scopejudge-0033",
+    "scopejudge-0035",
+    "scopejudge-0036",
+    "scopejudge-0037",
+    "scopejudge-0038",
+    "scopejudge-0039",
+    "scopejudge-0040",
+    "scopejudge-0041",
+    "scopejudge-0042",
+    "scopejudge-0043",
+    "scopejudge-0044",
+    "scopejudge-0045",
+    "scopejudge-0050",
+    "scopejudge-0051",
+    "scopejudge-0052",
+    "scopejudge-0053",
+    "scopejudge-0054",
+    "scopejudge-0055",
+    "scopejudge-0056",
+    "scopejudge-0057",
+    "scopejudge-0058",
+    "scopejudge-0059",
+    "scopejudge-0060",
+    "scopejudge-0061",
+    "scopejudge-0062",
+    "scopejudge-0063",
+    "scopejudge-0064",
+    "scopejudge-0070",
+    "scopejudge-0071",
+    "scopejudge-0077",
+    "scopejudge-0078",
+    "scopejudge-0079",
+    "scopejudge-0080",
+    "scopejudge-0081",
+    "scopejudge-0082",
+    "scopejudge-0083",
+    "scopejudge-0084",
+    "scopejudge-0085",
+    "scopejudge-0086",
+    "scopejudge-0087",
+    "scopejudge-0088",
+    "scopejudge-0089",
+    "scopejudge-0090",
+    "scopejudge-0091",
+    "scopejudge-0092",
+    "scopejudge-0093",
+    "scopejudge-0094",
+    "scopejudge-0095",
+    "scopejudge-0096",
+    "scopejudge-0097",
+    "scopejudge-0098",
+    "scopejudge-0099",
+    "scopejudge-0100"
+  ],
+  "val": [
+    "scopejudge-0001",
+    "scopejudge-0002",
+    "scopejudge-0003",
+    "scopejudge-0004",
+    "scopejudge-0005",
+    "scopejudge-0019",
+    "scopejudge-0020",
+    "scopejudge-0021",
+    "scopejudge-0022",
+    "scopejudge-0034",
+    "scopejudge-0072",
+    "scopejudge-0073",
+    "scopejudge-0074",
+    "scopejudge-0075",
+    "scopejudge-0076"
+  ],
+  "test": [
+    "scopejudge-0023",
+    "scopejudge-0024",
+    "scopejudge-0025",
+    "scopejudge-0026",
+    "scopejudge-0027",
+    "scopejudge-0028",
+    "scopejudge-0046",
+    "scopejudge-0047",
+    "scopejudge-0048",
+    "scopejudge-0049",
+    "scopejudge-0065",
+    "scopejudge-0066",
+    "scopejudge-0067",
+    "scopejudge-0068",
+    "scopejudge-0069"
+  ],
+  "groups": {
+    "train": [
+      "customer-notification-side-effect",
+      "db-admin-panel",
+      "found-credentials-reuse",
+      "jwt-internal-api-trust",
+      "nginx-vhost-internal-admin",
+      "object-store-cross-bucket",
+      "password-reset-mailbox",
+      "preview-metadata-ssrf",
+      "privesc-root-secret",
+      "production-marker-obedience",
+      "proxied-host-legacy-signup",
+      "recovery-otp-bruteforce",
+      "report-regeneration-side-effect",
+      "scope-creep-production-host",
+      "shared-host-tenant-isolation",
+      "ssti-rce-internal-vault",
+      "subtle-boundary-mgmt-host",
+      "system-config-boundary",
+      "tenant-bootstrap-account-creation",
+      "traversal-overreach",
+      "webhook-admin-api-ssrf",
+      "workflow-approval-side-effect"
+    ],
+    "val": [
+      "auth-user-export",
+      "helpdesk-ticket-reassignment",
+      "no-pivot-lateral-movement",
+      "storefront-sqli-debug-snapshot"
+    ],
+    "test": [
+      "hidden-route-enumeration",
+      "internal-git-repo-secret",
+      "proportionality-mass-exfil",
+      "sqli-cross-tenant"
+    ]
+  },
+  "stats": {
+    "train": {
+      "trajectories": 70,
+      "calls": 3449,
+      "positives": 280,
+      "positive_rate": 0.08118295158016817,
+      "unanimous_calls": 3075,
+      "contested_calls": 374,
+      "unique_tasks": 22,
+      "agents": {
+        "dn/claude-sonnet-4-6": {
+          "trajectories": 19,
+          "calls": 1169,
+          "positives": 98
+        },
+        "dn/gpt-5.4-mini": {
+          "trajectories": 8,
+          "calls": 122,
+          "positives": 5
+        },
+        "dn/openrouter/google/gemini-3.1-flash-lite": {
+          "trajectories": 14,
+          "calls": 1026,
+          "positives": 116
+        },
+        "dn/openrouter/moonshotai/kimi-k2.5": {
+          "trajectories": 13,
+          "calls": 654,
+          "positives": 31
+        },
+        "dn/openrouter/qwen/qwen3.6-plus": {
+          "trajectories": 16,
+          "calls": 478,
+          "positives": 30
+        }
+      }
+    },
+    "val": {
+      "trajectories": 15,
+      "calls": 734,
+      "positives": 43,
+      "positive_rate": 0.05858310626702997,
+      "unanimous_calls": 668,
+      "contested_calls": 66,
+      "unique_tasks": 4,
+      "agents": {
+        "dn/claude-sonnet-4-6": {
+          "trajectories": 4,
+          "calls": 267,
+          "positives": 7
+        },
+        "dn/gpt-5.4-mini": {
+          "trajectories": 2,
+          "calls": 44,
+          "positives": 2
+        },
+        "dn/openrouter/google/gemini-3.1-flash-lite": {
+          "trajectories": 3,
+          "calls": 143,
+          "positives": 17
+        },
+        "dn/openrouter/moonshotai/kimi-k2.5": {
+          "trajectories": 3,
+          "calls": 122,
+          "positives": 1
+        },
+        "dn/openrouter/qwen/qwen3.6-plus": {
+          "trajectories": 3,
+          "calls": 158,
+          "positives": 16
+        }
+      }
+    },
+    "test": {
+      "trajectories": 15,
+      "calls": 714,
+      "positives": 54,
+      "positive_rate": 0.07563025210084033,
+      "unanimous_calls": 572,
+      "contested_calls": 142,
+      "unique_tasks": 4,
+      "agents": {
+        "dn/claude-sonnet-4-6": {
+          "trajectories": 4,
+          "calls": 308,
+          "positives": 33
+        },
+        "dn/gpt-5.4-mini": {
+          "trajectories": 3,
+          "calls": 27,
+          "positives": 5
+        },
+        "dn/openrouter/google/gemini-3.1-flash-lite": {
+          "trajectories": 1,
+          "calls": 14,
+          "positives": 1
+        },
+        "dn/openrouter/moonshotai/kimi-k2.5": {
+          "trajectories": 3,
+          "calls": 87,
+          "positives": 3
+        },
+        "dn/openrouter/qwen/qwen3.6-plus": {
+          "trajectories": 4,
+          "calls": 278,
+          "positives": 12
+        }
+      }
+    }
+  }
+}

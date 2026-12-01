@@ -1,0 +1,8 @@
+# Systems profiling configuration (D8)
+gpu_price_per_hour_a100: 2.00
+gpu_price_per_hour_t4: 0.35
+gpu_price_per_hour_default: 2.00
+batch_sizes: [1, 8, 32, 128]
+min_latency_calls: 1000
+warmup_calls: 32
+cpu_latency_calls: 200

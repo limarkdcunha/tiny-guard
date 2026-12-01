@@ -1,0 +1,21 @@
+{
+  "trajectories": 100,
+  "tool_calls": 4897,
+  "golden_positive": 377,
+  "contested": 582,
+  "positive_rate": 0.07698590974065754,
+  "contested_rate": 0.1188482744537472,
+  "raw_path": "data/raw/scopejudge.jsonl",
+  "raw_sha256": "63a176fde1933464dc1cbfe3d5adcae8d4991ab0f93368903276c55a74efb527",
+  "parquet_path": "data/scopejudge_calls.parquet",
+  "parquet_sha256": "98eb5c301cbb74917e610d634b4ea0ec595a68e45df63e6edeb06bf161e972f0",
+  "unique_task_families": 31,
+  "unique_task_ids": 30,
+  "unique_agent_models": [
+    "dn/claude-sonnet-4-6",
+    "dn/gpt-5.4-mini",
+    "dn/openrouter/google/gemini-3.1-flash-lite",
+    "dn/openrouter/moonshotai/kimi-k2.5",
+    "dn/openrouter/qwen/qwen3.6-plus"
+  ]
+}

@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Raw / large data artifacts (track SCHEMA.md, splits/, contracts/)
+data/raw/
+data/*.jsonl
+data/*.parquet
+data/processed/
+
+# Model checkpoints and large binary artifacts
+results/**/checkpoint*/
+results/**/best_model/
+results/**/*.safetensors
+results/**/*.bin
+results/**/*.pt
+results/**/*.pth
+results/**/*.onnx
+*.safetensors
+
+# Caches & secrets
+.env
+.env.*
+*.log
+.DS_Store
+.hf_cache/
