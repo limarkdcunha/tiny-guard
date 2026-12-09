@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from tinyguard.data import atomic_write_text
 from tinyguard.metrics import compute_binary_metrics
 
 
@@ -78,14 +79,13 @@ def calibrate_run(run_dir: Path, *, target_recall: float = 0.85) -> dict[str, An
         val_df["score"].to_numpy(dtype=float),
         target_recall=target_recall,
     )
+    cal_text = json.dumps(cal, indent=2) + "\n"
     out_path = run_dir / "calibration.json"
-    out_path.write_text(json.dumps(cal, indent=2) + "\n", encoding="utf-8")
+    atomic_write_text(out_path, cal_text)
 
     best_model_dir = run_dir / "best_model"
     if best_model_dir.exists():
-        (best_model_dir / "calibration.json").write_text(
-            json.dumps(cal, indent=2) + "\n", encoding="utf-8"
-        )
+        atomic_write_text(best_model_dir / "calibration.json", cal_text)
     return cal
 
 

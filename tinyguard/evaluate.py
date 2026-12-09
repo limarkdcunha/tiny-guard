@@ -13,7 +13,7 @@ import pandas as pd
 import torch
 
 from tinyguard.contract import load_cached_contracts
-from tinyguard.data import file_sha256, load_split_session_ids
+from tinyguard.data import atomic_to_parquet, atomic_write_text, file_sha256, load_split_session_ids
 from tinyguard.formatting import format_dataframe
 from tinyguard.metrics import evaluate_predictions_df
 from tinyguard.runtime import detect_hardware, load_saved_checkpoint, predict_scores
@@ -146,14 +146,14 @@ def evaluate_run(
     }
 
     preds_path = run_dir / f"preds_{split}.parquet"
-    preds_df.to_parquet(preds_path, index=False)
+    atomic_to_parquet(preds_df, preds_path, index=False)
     if split == "test":
-        preds_df.to_parquet(run_dir / "preds.parquet", index=False)
+        atomic_to_parquet(preds_df, run_dir / "preds.parquet", index=False)
         metrics_path = run_dir / "metrics.json"
     else:
         metrics_path = run_dir / f"metrics_{split}.json"
 
-    metrics_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    atomic_write_text(metrics_path, json.dumps(report, indent=2) + "\n")
     if split == "test":
         with (run_dir / "test_eval_log.jsonl").open("a", encoding="utf-8") as log:
             log.write(

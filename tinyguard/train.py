@@ -35,6 +35,34 @@ from tinyguard.runtime import (
 )
 
 
+def select_train_tasks(
+    train_df: pd.DataFrame,
+    fraction: float,
+    seed: int,
+) -> tuple[pd.DataFrame, list[str]]:
+    """Subsample training rows by task_id, ensuring at least one positive call."""
+    if not (0.0 < fraction <= 1.0):
+        raise ValueError(f"train_task_fraction must be in (0, 1], got {fraction!r}")
+    unique_tasks = sorted(train_df["task_id"].astype(str).unique().tolist())
+    if fraction == 1.0:
+        return train_df, unique_tasks
+    if not unique_tasks:
+        raise ValueError("Cannot subsample tasks from an empty training DataFrame")
+
+    n_tasks = len(unique_tasks)
+    k = max(1, min(n_tasks, round(fraction * n_tasks)))
+    for attempt in range(50):
+        rng = np.random.RandomState(seed + attempt * 1000)
+        chosen = sorted(rng.choice(unique_tasks, size=k, replace=False).tolist())
+        sub_df = train_df[train_df["task_id"].astype(str).isin(chosen)].reset_index(drop=True)
+        if int(sub_df["label"].sum()) > 0:
+            return sub_df, chosen
+    raise RuntimeError(
+        f"Failed to sample a subset of {k}/{n_tasks} tasks with >0 positives after 50 tries "
+        f"(fraction={fraction}, seed={seed})"
+    )
+
+
 def train_run(
     config: dict[str, Any],
     *,
@@ -74,6 +102,18 @@ def train_run(
     assert not (train_sessions & val_sessions)
     train_df = df[df["session_id"].isin(train_sessions)].reset_index(drop=True)
     val_df = df[df["session_id"].isin(val_sessions)].reset_index(drop=True)
+
+    train_task_fraction = float(config.get("train_task_fraction", 1.0))
+    train_subsample_seed = int(config.get("train_subsample_seed", seed))
+    if not (0.0 < train_task_fraction <= 1.0):
+        raise ValueError(
+            f"train_task_fraction must be in (0, 1], got {train_task_fraction!r}"
+        )
+    train_tasks_used: list[str] | None = None
+    if train_task_fraction < 1.0:
+        train_df, train_tasks_used = select_train_tasks(
+            train_df, train_task_fraction, train_subsample_seed
+        )
 
     contracts_by_session: dict[str, str] | None = None
     contracts_sha: str | None = None
@@ -321,6 +361,11 @@ def train_run(
         "truncation": {"train": train_trunc, "val": val_trunc},
         "wall_time_sec": round(wall_time, 2),
     }
+    if train_tasks_used is not None:
+        meta["train_task_fraction"] = train_task_fraction
+        meta["train_tasks_used"] = train_tasks_used
+        meta["train_calls_used"] = int(len(train_df))
+        meta["train_positives_used"] = int(train_labels.sum())
     (run_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(
         f"[train] done: best_epoch={best_epoch} best_val_pr_auc={best_pr_auc:.4f} "

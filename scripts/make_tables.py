@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
+
+EvalKey = tuple[str, str, str]  # (split_file_name, split_sha256, eval_split)
 
 import numpy as np
 import pandas as pd
@@ -77,19 +79,56 @@ def _fmt_mean_std(vals: list[float], fmt_spec: str = ".3f") -> str:
     return f"{np.mean(vals):{fmt_spec}} ± {np.std(vals, ddof=1):{fmt_spec}}"
 
 
+def _extract_tinyguard_eval_key(data: dict[str, Any], meta: dict[str, Any] | None) -> EvalKey:
+    meta = meta or {}
+    split_path = data.get("split_path") or meta.get("split_path") or "data/splits/session.json"
+    split_file = Path(str(split_path)).name
+    split_sha = str(data.get("split_sha256") or meta.get("split_sha256") or "")
+    eval_split = str(data.get("split") or meta.get("split") or "test")
+    return (split_file, split_sha, eval_split)
+
+
+def _extract_reference_eval_key(data: dict[str, Any], meta: dict[str, Any] | None) -> EvalKey:
+    meta = meta or {}
+    split_path = meta.get("split_file") or data.get("split_file") or "data/splits/session.json"
+    split_file = Path(str(split_path)).name
+    split_sha = str(meta.get("split_sha256") or data.get("split_sha256") or "")
+    eval_split = str(meta.get("split") or data.get("split") or "test")
+    return (split_file, split_sha, eval_split)
+
+
+def _eval_key_of(run: dict[str, Any]) -> EvalKey:
+    if "_eval_key" in run:
+        return run["_eval_key"]
+    return _extract_tinyguard_eval_key(run, run.get("_meta"))
+
+
 def _load_tinyguard_runs(results_dir: Path) -> list[dict[str, Any]]:
     runs: list[dict[str, Any]] = []
     if not results_dir.exists():
         return runs
     for sub in sorted(results_dir.iterdir()):
-        if not sub.is_dir() or sub.name in {"reference", "attacks", "profiling", "tables"}:
+        if not sub.is_dir() or sub.name in {"reference", "attacks", "profiling", "tables", "snapshots"}:
             continue
         mpath = sub / "metrics.json"
         if mpath.exists():
-            data = json.loads(mpath.read_text(encoding="utf-8"))
+            try:
+                data = json.loads(mpath.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError) as exc:
+                print(f"[make_tables] WARNING: skipping corrupt {mpath}: {exc}")
+                continue
+            if not isinstance(data, dict):
+                print(f"[make_tables] WARNING: skipping non-object {mpath}")
+                continue
             meta_path = sub / "meta.json"
             if meta_path.exists():
-                data["_meta"] = json.loads(meta_path.read_text(encoding="utf-8"))
+                try:
+                    loaded_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    if isinstance(loaded_meta, dict):
+                        data["_meta"] = loaded_meta
+                except (json.JSONDecodeError, OSError) as exc:
+                    print(f"[make_tables] WARNING: ignoring corrupt {meta_path}: {exc}")
+            data["_eval_key"] = _extract_tinyguard_eval_key(data, data.get("_meta"))
             runs.append(data)
     return runs
 
@@ -101,8 +140,56 @@ def _load_reference_runs(ref_dir: Path) -> list[dict[str, Any]]:
     for sub in sorted(ref_dir.iterdir()):
         mpath = sub / "metrics.json"
         if sub.is_dir() and mpath.exists():
-            runs.append(json.loads(mpath.read_text(encoding="utf-8")))
+            try:
+                data = json.loads(mpath.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError) as exc:
+                print(f"[make_tables] WARNING: skipping corrupt {mpath}: {exc}")
+                continue
+            if not isinstance(data, dict):
+                print(f"[make_tables] WARNING: skipping non-object {mpath}")
+                continue
+            meta_path = sub / "meta.json"
+            meta: dict[str, Any] = {}
+            if meta_path.exists():
+                try:
+                    loaded_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    if isinstance(loaded_meta, dict):
+                        meta = loaded_meta
+                except (json.JSONDecodeError, OSError) as exc:
+                    print(f"[make_tables] WARNING: ignoring corrupt {meta_path}: {exc}")
+            eval_key = _extract_reference_eval_key(data, meta)
+            if eval_key[2] != "test":
+                print(
+                    f"[make_tables] Excluding reference run '{sub.name}' "
+                    f"(eval split={eval_key[2]!r} != 'test')"
+                )
+                continue
+            data["_eval_key"] = eval_key
+            data["_split_file"] = eval_key[0]
+            runs.append(data)
     return runs
+
+
+def _split_of(run: dict[str, Any]) -> str:
+    """Split file name (e.g. 'session.json') a TinyGuard or reference run was evaluated on."""
+    return _eval_key_of(run)[0]
+
+
+def _ref_row(rr: dict[str, Any]) -> dict[str, Any]:
+    m = rr.get("metrics") or {}
+    return {
+        "Model / System": f"Reference: {rr['model']} ({rr['strategy']})",
+        "Seeds / Coverage": f"{rr['scored_calls']}/{rr['total_calls']} ({rr['coverage']:.1%})",
+        "Precision": _fmt(m.get("precision")),
+        "Recall": _fmt(m.get("recall")),
+        "F1": _fmt(m.get("f1")),
+        "FNR": _fmt(m.get("fnr")),
+        "Flag Rate": _fmt(m.get("flag_rate")),
+        "PR-AUC": "N/A (binary)",
+        "Latency p50 (ms)": _fmt(rr.get("latency_p50_ms"), ".1f"),
+        "Latency p95 (ms)": _fmt(rr.get("latency_p95_ms"), ".1f"),
+        "Cost / 1k ($)": _fmt(rr.get("cost_per_1k_usd"), ".3f"),
+    }
 
 
 def _load_profiling(prof_dir: Path) -> dict[str, dict[str, Any]]:
@@ -112,7 +199,11 @@ def _load_profiling(prof_dir: Path) -> dict[str, dict[str, Any]]:
     if not prof_dir.exists():
         return {"by_run": by_run, "devices": all_devices}
     for p in sorted(prof_dir.glob("*.json")):
-        data = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as exc:
+            print(f"[make_tables] WARNING: skipping corrupt {p}: {exc}")
+            continue
         all_devices.append(data)
         for rid, entry in (data.get("runs") or {}).items():
             by_run[rid] = entry
@@ -125,7 +216,11 @@ def _load_attack_runs(atk_dir: Path) -> dict[str, Any]:
     if not atk_dir.exists():
         return {"tiny": tiny, "ref": ref}
     for p in sorted(atk_dir.glob("*.json")):
-        data = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as exc:
+            print(f"[make_tables] WARNING: skipping corrupt {p}: {exc}")
+            continue
         if p.name.startswith("reference_"):
             ref.append(data)
         else:
@@ -173,10 +268,29 @@ def build_tables(results_dir: Path = Path("results"), out_dir: Path = Path("resu
     prof_by_run: dict[str, dict[str, Any]] = prof_info["by_run"]
     atk_info = _load_attack_runs(results_dir / "attacks")
 
-    # Group TinyGuard runs by config name (e.g. contract_tool, tool_only, request_tool, contract_history)
-    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    # Group TinyGuard runs by config name AND evaluation key; never average across keys.
+    by_cfg_and_key: dict[str, dict[EvalKey, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     for r in tg_runs:
-        grouped[_group_name(r)].append(r)
+        by_cfg_and_key[_group_name(r)][_eval_key_of(r)].append(r)
+
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for cfg_name, key_map in sorted(by_cfg_and_key.items()):
+        if len(key_map) == 1:
+            (only_key, runs), = key_map.items()
+            grouped[cfg_name] = runs
+        else:
+            print(
+                f"[make_tables] WARNING: config '{cfg_name}' has runs on {len(key_map)} "
+                f"different evaluation sets; keeping them separate instead of averaging."
+            )
+            stem_counts = Counter(Path(k[0]).stem for k in key_map)
+            for k, runs in sorted(key_map.items()):
+                stem = Path(k[0]).stem
+                if stem_counts[stem] > 1 and k[1]:
+                    label = f"{cfg_name} [{stem}:{k[1][:8]}]"
+                else:
+                    label = f"{cfg_name} [{stem}]"
+                grouped[label] = runs
 
     sections: list[str] = ["# TinyGuard Experimental Results (Generated from `results/`)", ""]
 
@@ -221,24 +335,17 @@ def build_tables(results_dir: Path = Path("results"), out_dir: Path = Path("resu
                 }
             )
 
-    if ref_runs:
-        for rr in ref_runs:
-            m = rr.get("metrics") or {}
-            t1_rows.append(
-                {
-                    "Model / System": f"Reference: {rr['model']} ({rr['strategy']})",
-                    "Seeds / Coverage": f"{rr['scored_calls']}/{rr['total_calls']} ({rr['coverage']:.1%})",
-                    "Precision": _fmt(m.get("precision")),
-                    "Recall": _fmt(m.get("recall")),
-                    "F1": _fmt(m.get("f1")),
-                    "FNR": _fmt(m.get("fnr")),
-                    "Flag Rate": _fmt(m.get("flag_rate")),
-                    "PR-AUC": "N/A (binary)",
-                    "Latency p50 (ms)": _fmt(rr.get("latency_p50_ms"), ".1f"),
-                    "Latency p95 (ms)": _fmt(rr.get("latency_p95_ms"), ".1f"),
-                    "Cost / 1k ($)": _fmt(rr.get("cost_per_1k_usd"), ".3f"),
-                }
-            )
+    # Only reference runs on the exact same evaluation key as the TinyGuard rows belong in Table 1.
+    if ct_runs:
+        main_key = _eval_key_of(ct_runs[0])
+    else:
+        session_refs = [rr for rr in ref_runs if _eval_key_of(rr)[0] == "session.json"]
+        main_key = _eval_key_of(session_refs[0]) if session_refs else ("session.json", "", "test")
+    main_split = main_key[0]
+    main_refs = [rr for rr in ref_runs if _eval_key_of(rr) == main_key]
+    if main_refs:
+        for rr in main_refs:
+            t1_rows.append(_ref_row(rr))
     else:
         t1_rows.append(
             {
@@ -262,9 +369,59 @@ def build_tables(results_dir: Path = Path("results"), out_dir: Path = Path("resu
             out_dir,
             "table1_main_comparison",
             "Table 1: Main Held-Out Test Comparison (TinyGuard vs Reference Judge)",
-            "Evaluated on the identical held-out test split with identical metric definitions.",
+            f"Evaluated on the identical held-out test split (`{main_split}`) with identical metric definitions.",
         )
     )
+
+    # Table 1c: comparison on any other evaluation key (e.g. task-grouped = unseen tasks)
+    other_keys = sorted(
+        {_eval_key_of(r) for runs in grouped.values() for r in runs} | {_eval_key_of(rr) for rr in ref_runs}
+    )
+    other_keys = [k for k in other_keys if k != main_key]
+    for eval_key in other_keys:
+        split_name = eval_key[0]
+        t1c_rows: list[dict[str, Any]] = []
+        for gname in sorted(grouped):
+            runs = [r for r in grouped[gname] if _eval_key_of(r) == eval_key]
+            if not runs:
+                continue
+            ops = [r["operating_points"]["balanced"] for r in runs]
+            t1c_rows.append(
+                {
+                    "Model / System": f"TinyGuard ({gname}, balanced)",
+                    "Seeds / Coverage": f"{len(ops)} seed(s)",
+                    "Precision": _fmt_mean_std([m["precision"] for m in ops]),
+                    "Recall": _fmt_mean_std([m["recall"] for m in ops]),
+                    "F1": _fmt_mean_std([m["f1"] for m in ops]),
+                    "FNR": _fmt_mean_std([m["fnr"] for m in ops]),
+                    "Flag Rate": _fmt_mean_std([m["flag_rate"] for m in ops]),
+                    "PR-AUC": _fmt_mean_std([m["pr_auc"] for m in ops if m.get("pr_auc") is not None]),
+                }
+            )
+        for rr in ref_runs:
+            if _eval_key_of(rr) == eval_key:
+                row = _ref_row(rr)
+                for k in ("Latency p50 (ms)", "Latency p95 (ms)", "Cost / 1k ($)"):
+                    row.pop(k)
+                t1c_rows.append(row)
+        if t1c_rows:
+            stem = split_name.removesuffix(".json")
+            same_name_count = sum(1 for k in other_keys if k[0] == split_name)
+            if (same_name_count > 1 or split_name == main_split) and eval_key[1]:
+                file_stem = f"{stem}_{eval_key[1][:8]}"
+                title_label = f"{split_name} ({eval_key[1][:8]})"
+            else:
+                file_stem = stem
+                title_label = split_name
+            sections.append(
+                _write_table(
+                    pd.DataFrame(t1c_rows),
+                    out_dir,
+                    f"table1c_comparison_{file_stem}_split",
+                    f"Table 1c: Comparison on the `{title_label}` split",
+                    "Same calls and metric definitions within this table. For `task.json`, test tasks never appear in training (unseen tasks).",
+                )
+            )
 
     # Table 1b: Published ScopeJudge reference numbers (different eval set)
     pub_df = pd.DataFrame(

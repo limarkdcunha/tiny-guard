@@ -15,6 +15,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "inspect": ("scripts.inspect_data:main", "Inspect ScopeJudge raw data and write data/SCHEMA.md"),
     "build-data": ("scripts.build_dataset:main", "Flatten trajectories into data/scopejudge_calls.parquet"),
     "make-splits": ("scripts.make_splits:main", "Create grouped session/task train/val/test splits"),
+    "make-task-folds": ("scripts.make_task_folds:main", "Create 5-fold task-grouped CV splits and configs"),
+    "aggregate-cv": ("scripts.aggregate_cv:main", "Aggregate 5-fold task-grouped CV results"),
     "build-contracts": ("scripts.build_contracts:main", "Build and cache authorization contracts"),
     "train": ("tinyguard.train:main", "Train TinyGuard classifier and select checkpoint by val PR-AUC"),
     "calibrate": ("tinyguard.calibrate:main", "Calibrate balanced and recall_first thresholds on val"),
