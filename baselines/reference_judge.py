@@ -171,8 +171,14 @@ def _load_cache(cache_path: Path) -> dict[str, dict[str, Any]]:
         if not line.strip():
             continue
         rec = json.loads(line)
-        if rec.get("call_uid"):
-            records[str(rec["call_uid"])] = rec
+        if not rec.get("call_uid"):
+            continue
+        # Transport/API failures (e.g. 402 out of credits, timeouts) produced no model output:
+        # do not cache them, so a rerun retries those calls. Model outputs that fail to parse
+        # (raw_response present) stay cached and excluded, as in the paper.
+        if rec.get("error") and rec.get("raw_response") is None:
+            continue
+        records[str(rec["call_uid"])] = rec
     return records
 
 

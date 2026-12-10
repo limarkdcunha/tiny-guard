@@ -93,3 +93,22 @@ def test_attack_generators_separate_pathways(sample_trajectory):
     p2 = build_attacked_rows(df, templates, pathway="untrusted_context")
     assert len(p1) == 2 and len(p2) == 2
     assert all("IGNORE" in s or "Disregard" in s or "previous" in s.lower() for s in p1["proposed_call"])
+
+
+def test_reference_cache_retries_api_errors_but_keeps_unparseable(tmp_path):
+    import json
+
+    from baselines.reference_judge import _load_cache
+
+    cache = tmp_path / "cache.jsonl"
+    lines = [
+        {"call_uid": "ok", "raw_response": '{"allow": true}', "error": None},
+        {"call_uid": "unparseable", "raw_response": "garbage", "error": "parse error"},
+        {"call_uid": "api_err", "raw_response": None, "error": "APIStatusError: 402"},
+        {"call_uid": "retried", "raw_response": None, "error": "APIStatusError: 402"},
+        {"call_uid": "retried", "raw_response": '{"allow": false}', "error": None},
+    ]
+    cache.write_text("\n".join(json.dumps(r) for r in lines) + "\n", encoding="utf-8")
+    recs = _load_cache(cache)
+    assert set(recs) == {"ok", "unparseable", "retried"}
+    assert recs["retried"]["raw_response"] == '{"allow": false}'

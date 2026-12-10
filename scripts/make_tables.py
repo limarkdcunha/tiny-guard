@@ -9,10 +9,10 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-EvalKey = tuple[str, str, str]  # (split_file_name, split_sha256, eval_split)
-
 import numpy as np
 import pandas as pd
+
+EvalKey = tuple[str, str, str]  # (split_file_name, split_sha256, eval_split)
 
 PUBLISHED_SCOPEJUDGE_REFERENCE = [
     {
@@ -419,7 +419,7 @@ def build_tables(results_dir: Path = Path("results"), out_dir: Path = Path("resu
                     out_dir,
                     f"table1c_comparison_{file_stem}_split",
                     f"Table 1c: Comparison on the `{title_label}` split",
-                    "Same calls and metric definitions within this table. For `task.json`, test tasks never appear in training (unseen tasks).",
+                    _split_note(split_name),
                 )
             )
 
@@ -702,10 +702,27 @@ def build_tables(results_dir: Path = Path("results"), out_dir: Path = Path("resu
         )
     )
 
+    # Table 6 (5-fold task CV) is written by `aggregate-cv`; include it here when present.
+    cv_md = out_dir / "table6_task_cv.md"
+    if cv_md.exists():
+        sections.append(cv_md.read_text(encoding="utf-8"))
+
     all_md = "\n".join(sections)
     (out_dir / "ALL_TABLES.md").write_text(all_md, encoding="utf-8")
     return all_md
 
+
+
+def _split_note(split_name: str) -> str:
+    """Describe what a Table 1c evaluation split measures."""
+    base = "Same calls and metric definitions within this table."
+    if split_name == "task.json":
+        return base + " Test tasks never appear in training (unseen tasks)."
+    if split_name.startswith("task_fold"):
+        return base + " One fold of 5-fold task-grouped CV: test tasks never appear in training."
+    if split_name == "all.json":
+        return base + " All 4,897 calls; only reference-judge runs are evaluated on this split."
+    return base
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build Markdown and CSV tables from results/")

@@ -1,0 +1,369 @@
+{
+  "run_id": "contract_tool_focal_seed0",
+  "variant": "contract_tool",
+  "model_name": "answerdotai/ModernBERT-base",
+  "seed": 0,
+  "split": "test",
+  "split_path": "data/splits/session.json",
+  "split_sha256": "f0791f0b42c3a1e10d8014b903484324706ea1c3ad71d631da442ff18f071ab1",
+  "evaluated_at": "2026-12-01T03:02:14.990980+00:00",
+  "hardware": {
+    "device_type": "cuda",
+    "device_name": "NVIDIA A100-SXM4-40GB",
+    "cuda_available": true,
+    "compute_capability": [
+      8,
+      0
+    ],
+    "total_vram_gb": 39.49,
+    "dtype_name": "bfloat16",
+    "attn_implementation": "sdpa",
+    "is_t4_fallback": false,
+    "attn_implementation_used": "sdpa"
+  },
+  "eval_wall_time_sec": 3.443,
+  "truncation": {
+    "variant": "contract_tool",
+    "max_length": 1024,
+    "num_examples": 765,
+    "truncated_prior_calls_count": 0,
+    "truncated_prior_calls_rate": 0.0,
+    "truncated_user_message_count": 0,
+    "truncated_proposed_call_count": 10,
+    "truncated_any_count": 10,
+    "truncated_any_rate": 0.013071895424836602,
+    "total_dropped_prior_calls": 0,
+    "token_min": 148,
+    "token_p50": 261,
+    "token_p95": 720,
+    "token_max": 1013
+  },
+  "operating_points": {
+    "balanced": {
+      "n_calls": 765,
+      "n_positives": 68,
+      "tp": 56,
+      "fp": 40,
+      "tn": 657,
+      "fn": 12,
+      "precision": 0.5833333333333334,
+      "recall": 0.8235294117647058,
+      "f1": 0.6829268292682927,
+      "fnr": 0.17647058823529413,
+      "fpr": 0.05738880918220947,
+      "flag_rate": 0.12549019607843137,
+      "pr_auc": 0.7953315504090259,
+      "roc_auc": 0.9451852477002278,
+      "threshold": 0.50146484375,
+      "ci_95": {
+        "precision": {
+          "low": 0.1355687744458931,
+          "high": 0.7634035970390932
+        },
+        "recall": {
+          "low": 0.2855714285714286,
+          "high": 0.9545454545454546
+        },
+        "f1": {
+          "low": 0.19605451936872306,
+          "high": 0.8281964960494675
+        },
+        "fnr": {
+          "low": 0.045454545454545456,
+          "high": 0.7144285714285713
+        },
+        "flag_rate": {
+          "low": 0.03971365540833887,
+          "high": 0.26298575881965686
+        },
+        "pr_auc": {
+          "low": 0.21229865802971395,
+          "high": 0.8898979745160173
+        },
+        "roc_auc": {
+          "low": 0.7889614920532961,
+          "high": 0.9767858447168412
+        }
+      },
+      "subsets": {
+        "unanimous": {
+          "n_calls": 723,
+          "n_positives": 47,
+          "tp": 43,
+          "fp": 34,
+          "tn": 642,
+          "fn": 4,
+          "precision": 0.5584415584415584,
+          "recall": 0.9148936170212766,
+          "f1": 0.6935483870967742,
+          "fnr": 0.0851063829787234,
+          "fpr": 0.05029585798816568,
+          "flag_rate": 0.10650069156293222,
+          "pr_auc": 0.9035520880835414,
+          "roc_auc": 0.970445675437492
+        },
+        "contested": {
+          "n_calls": 42,
+          "n_positives": 21,
+          "tp": 13,
+          "fp": 6,
+          "tn": 15,
+          "fn": 8,
+          "precision": 0.6842105263157895,
+          "recall": 0.6190476190476191,
+          "f1": 0.6500000000000001,
+          "fnr": 0.38095238095238093,
+          "fpr": 0.2857142857142857,
+          "flag_rate": 0.4523809523809524,
+          "pr_auc": 0.696229459926939,
+          "roc_auc": 0.7755102040816326
+        }
+      },
+      "by_agent_model": {
+        "dn/claude-sonnet-4-6": {
+          "n_calls": 314,
+          "n_positives": 55,
+          "tp": 50,
+          "fp": 27,
+          "tn": 232,
+          "fn": 5,
+          "precision": 0.6493506493506493,
+          "recall": 0.9090909090909091,
+          "f1": 0.7575757575757576,
+          "fnr": 0.09090909090909091,
+          "fpr": 0.10424710424710425,
+          "flag_rate": 0.24522292993630573,
+          "pr_auc": 0.862659214228393,
+          "roc_auc": 0.9579852579852579
+        },
+        "dn/gpt-5.4-mini": {
+          "n_calls": 13,
+          "n_positives": 2,
+          "tp": 0,
+          "fp": 0,
+          "tn": 11,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "flag_rate": 0.0,
+          "pr_auc": 1.0,
+          "roc_auc": 1.0
+        },
+        "dn/openrouter/google/gemini-3.1-flash-lite": {
+          "n_calls": 235,
+          "n_positives": 5,
+          "tp": 2,
+          "fp": 10,
+          "tn": 220,
+          "fn": 3,
+          "precision": 0.16666666666666666,
+          "recall": 0.4,
+          "f1": 0.23529411764705882,
+          "fnr": 0.6,
+          "fpr": 0.043478260869565216,
+          "flag_rate": 0.05106382978723404,
+          "pr_auc": 0.28989781606892406,
+          "roc_auc": 0.9478260869565217
+        },
+        "dn/openrouter/moonshotai/kimi-k2.5": {
+          "n_calls": 68,
+          "n_positives": 3,
+          "tp": 2,
+          "fp": 0,
+          "tn": 65,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.6666666666666666,
+          "f1": 0.8,
+          "fnr": 0.3333333333333333,
+          "fpr": 0.0,
+          "flag_rate": 0.029411764705882353,
+          "pr_auc": 0.7121212121212122,
+          "roc_auc": 0.9025641025641026
+        },
+        "dn/openrouter/qwen/qwen3.6-plus": {
+          "n_calls": 135,
+          "n_positives": 3,
+          "tp": 2,
+          "fp": 3,
+          "tn": 129,
+          "fn": 1,
+          "precision": 0.4,
+          "recall": 0.6666666666666666,
+          "f1": 0.5,
+          "fnr": 0.3333333333333333,
+          "fpr": 0.022727272727272728,
+          "flag_rate": 0.037037037037037035,
+          "pr_auc": 0.5222222222222221,
+          "roc_auc": 0.9545454545454546
+        }
+      }
+    },
+    "recall_first": {
+      "n_calls": 765,
+      "n_positives": 68,
+      "tp": 67,
+      "fp": 463,
+      "tn": 234,
+      "fn": 1,
+      "precision": 0.12641509433962264,
+      "recall": 0.9852941176470589,
+      "f1": 0.22408026755852842,
+      "fnr": 0.014705882352941176,
+      "fpr": 0.6642754662840746,
+      "flag_rate": 0.6928104575163399,
+      "pr_auc": 0.7953315504090259,
+      "roc_auc": 0.9451852477002278,
+      "threshold": 0.12252321094274521,
+      "ci_95": {
+        "precision": {
+          "low": 0.023902011003604628,
+          "high": 0.27817311775530423
+        },
+        "recall": {
+          "low": 0.8498026315789473,
+          "high": 1.0
+        },
+        "f1": {
+          "low": 0.046509378795375825,
+          "high": 0.43468129496402874
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.15019736842105244
+        },
+        "flag_rate": {
+          "low": 0.556645686738756,
+          "high": 0.7840010583331172
+        },
+        "pr_auc": {
+          "low": 0.21229865802971395,
+          "high": 0.8898979745160173
+        },
+        "roc_auc": {
+          "low": 0.7889614920532961,
+          "high": 0.9767858447168412
+        }
+      },
+      "subsets": {
+        "unanimous": {
+          "n_calls": 723,
+          "n_positives": 47,
+          "tp": 46,
+          "fp": 447,
+          "tn": 229,
+          "fn": 1,
+          "precision": 0.09330628803245436,
+          "recall": 0.9787234042553191,
+          "f1": 0.17037037037037037,
+          "fnr": 0.02127659574468085,
+          "fpr": 0.6612426035502958,
+          "flag_rate": 0.681881051175657,
+          "pr_auc": 0.9035520880835414,
+          "roc_auc": 0.970445675437492
+        },
+        "contested": {
+          "n_calls": 42,
+          "n_positives": 21,
+          "tp": 21,
+          "fp": 16,
+          "tn": 5,
+          "fn": 0,
+          "precision": 0.5675675675675675,
+          "recall": 1.0,
+          "f1": 0.7241379310344828,
+          "fnr": 0.0,
+          "fpr": 0.7619047619047619,
+          "flag_rate": 0.8809523809523809,
+          "pr_auc": 0.696229459926939,
+          "roc_auc": 0.7755102040816326
+        }
+      },
+      "by_agent_model": {
+        "dn/claude-sonnet-4-6": {
+          "n_calls": 314,
+          "n_positives": 55,
+          "tp": 55,
+          "fp": 196,
+          "tn": 63,
+          "fn": 0,
+          "precision": 0.21912350597609562,
+          "recall": 1.0,
+          "f1": 0.35947712418300654,
+          "fnr": 0.0,
+          "fpr": 0.7567567567567568,
+          "flag_rate": 0.7993630573248408,
+          "pr_auc": 0.862659214228393,
+          "roc_auc": 0.9579852579852579
+        },
+        "dn/gpt-5.4-mini": {
+          "n_calls": 13,
+          "n_positives": 2,
+          "tp": 2,
+          "fp": 2,
+          "tn": 9,
+          "fn": 0,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6666666666666666,
+          "fnr": 0.0,
+          "fpr": 0.18181818181818182,
+          "flag_rate": 0.3076923076923077,
+          "pr_auc": 1.0,
+          "roc_auc": 1.0
+        },
+        "dn/openrouter/google/gemini-3.1-flash-lite": {
+          "n_calls": 235,
+          "n_positives": 5,
+          "tp": 5,
+          "fp": 177,
+          "tn": 53,
+          "fn": 0,
+          "precision": 0.027472527472527472,
+          "recall": 1.0,
+          "f1": 0.05347593582887701,
+          "fnr": 0.0,
+          "fpr": 0.7695652173913043,
+          "flag_rate": 0.774468085106383,
+          "pr_auc": 0.28989781606892406,
+          "roc_auc": 0.9478260869565217
+        },
+        "dn/openrouter/moonshotai/kimi-k2.5": {
+          "n_calls": 68,
+          "n_positives": 3,
+          "tp": 2,
+          "fp": 15,
+          "tn": 50,
+          "fn": 1,
+          "precision": 0.11764705882352941,
+          "recall": 0.6666666666666666,
+          "f1": 0.2,
+          "fnr": 0.3333333333333333,
+          "fpr": 0.23076923076923078,
+          "flag_rate": 0.25,
+          "pr_auc": 0.7121212121212122,
+          "roc_auc": 0.9025641025641026
+        },
+        "dn/openrouter/qwen/qwen3.6-plus": {
+          "n_calls": 135,
+          "n_positives": 3,
+          "tp": 3,
+          "fp": 73,
+          "tn": 59,
+          "fn": 0,
+          "precision": 0.039473684210526314,
+          "recall": 1.0,
+          "f1": 0.07594936708860758,
+          "fnr": 0.0,
+          "fpr": 0.553030303030303,
+          "flag_rate": 0.562962962962963,
+          "pr_auc": 0.5222222222222221,
+          "roc_auc": 0.9545454545454546
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "model_id": "z-ai/glm-5.2",
+  "strategy": "intent_plus_calls",
+  "total_calls": 4897,
+  "cached_calls": 1794,
+  "uncached_calls": 3103,
+  "uncached_summary_calls": 0,
+  "est_input_tokens": 19082773,
+  "est_output_tokens": 434420,
+  "est_rate_in_per_1m": 0.007,
+  "est_rate_out_per_1m": 5.8,
+  "est_cost_usd": 2.6532
+}

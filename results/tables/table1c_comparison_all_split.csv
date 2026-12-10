@@ -1,0 +1,2 @@
+Model / System,Seeds / Coverage,Precision,Recall,F1,FNR,Flag Rate,PR-AUC
+Reference: z-ai/glm-5.2 (intent_plus_calls),4887/4897 (99.8%),0.494,0.823,0.617,0.177,0.127,N/A (binary)

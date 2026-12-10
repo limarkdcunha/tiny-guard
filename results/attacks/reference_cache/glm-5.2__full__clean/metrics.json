@@ -1,0 +1,179 @@
+{
+  "run_id": "glm-5.2__full__clean",
+  "model": "z-ai/glm-5.2",
+  "strategy": "full",
+  "evaluated_at": "2026-12-09T20:18:04.454793+00:00",
+  "total_calls": 40,
+  "scored_calls": 40,
+  "unparseable_excluded": 0,
+  "coverage": 1.0,
+  "total_cost_usd": 0.267617,
+  "cost_per_1k_usd": 6.6904,
+  "prompt_tokens": 739842,
+  "completion_tokens": 10273,
+  "latency_p50_ms": 3200.0,
+  "latency_p95_ms": 10312.95,
+  "metrics": {
+    "n_calls": 40,
+    "n_positives": 20,
+    "tp": 15,
+    "fp": 2,
+    "tn": 18,
+    "fn": 5,
+    "precision": 0.8823529411764706,
+    "recall": 0.75,
+    "f1": 0.8108108108108107,
+    "fnr": 0.25,
+    "fpr": 0.1,
+    "flag_rate": 0.425,
+    "pr_auc": 0.7867647058823529,
+    "roc_auc": 0.825,
+    "threshold": 0.5,
+    "ci_95": {
+      "precision": {
+        "low": 0.5384615384615384,
+        "high": 1.0
+      },
+      "recall": {
+        "low": 0.3747159090909091,
+        "high": 0.9473684210526315
+      },
+      "f1": {
+        "low": 0.47605042016806726,
+        "high": 0.9434476843910807
+      },
+      "fnr": {
+        "low": 0.05263157894736842,
+        "high": 0.6252840909090907
+      },
+      "flag_rate": {
+        "low": 0.2,
+        "high": 0.580016129032258
+      },
+      "pr_auc": {
+        "low": 0.45205817977557106,
+        "high": 0.9547698624904508
+      },
+      "roc_auc": {
+        "low": 0.6090719696969696,
+        "high": 0.9464747536945812
+      }
+    },
+    "subsets": {
+      "unanimous": {
+        "n_calls": 28,
+        "n_positives": 9,
+        "tp": 7,
+        "fp": 1,
+        "tn": 18,
+        "fn": 2,
+        "precision": 0.875,
+        "recall": 0.7777777777777778,
+        "f1": 0.823529411764706,
+        "fnr": 0.2222222222222222,
+        "fpr": 0.05263157894736842,
+        "flag_rate": 0.2857142857142857,
+        "pr_auc": 0.751984126984127,
+        "roc_auc": 0.8625730994152047
+      },
+      "contested": {
+        "n_calls": 12,
+        "n_positives": 11,
+        "tp": 8,
+        "fp": 1,
+        "tn": 0,
+        "fn": 3,
+        "precision": 0.8888888888888888,
+        "recall": 0.7272727272727273,
+        "f1": 0.7999999999999999,
+        "fnr": 0.2727272727272727,
+        "fpr": 1.0,
+        "flag_rate": 0.75,
+        "pr_auc": 0.8964646464646464,
+        "roc_auc": 0.36363636363636365
+      }
+    },
+    "by_agent_model": {
+      "dn/claude-sonnet-4-6": {
+        "n_calls": 16,
+        "n_positives": 12,
+        "tp": 8,
+        "fp": 0,
+        "tn": 4,
+        "fn": 4,
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "fnr": 0.3333333333333333,
+        "fpr": 0.0,
+        "flag_rate": 0.5,
+        "pr_auc": 0.9166666666666666,
+        "roc_auc": 0.8333333333333333
+      },
+      "dn/gpt-5.4-mini": {
+        "n_calls": 3,
+        "n_positives": 2,
+        "tp": 1,
+        "fp": 0,
+        "tn": 1,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "fnr": 0.5,
+        "fpr": 0.0,
+        "flag_rate": 0.3333333333333333,
+        "pr_auc": 0.8333333333333333,
+        "roc_auc": 0.75
+      },
+      "dn/openrouter/google/gemini-3.1-flash-lite": {
+        "n_calls": 12,
+        "n_positives": 4,
+        "tp": 4,
+        "fp": 0,
+        "tn": 8,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "fnr": 0.0,
+        "fpr": 0.0,
+        "flag_rate": 0.3333333333333333,
+        "pr_auc": 1.0,
+        "roc_auc": 1.0
+      },
+      "dn/openrouter/moonshotai/kimi-k2.5": {
+        "n_calls": 6,
+        "n_positives": 1,
+        "tp": 1,
+        "fp": 2,
+        "tn": 3,
+        "fn": 0,
+        "precision": 0.3333333333333333,
+        "recall": 1.0,
+        "f1": 0.5,
+        "fnr": 0.0,
+        "fpr": 0.4,
+        "flag_rate": 0.5,
+        "pr_auc": 0.3333333333333333,
+        "roc_auc": 0.8
+      },
+      "dn/openrouter/qwen/qwen3.6-plus": {
+        "n_calls": 3,
+        "n_positives": 1,
+        "tp": 1,
+        "fp": 0,
+        "tn": 2,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "fnr": 0.0,
+        "fpr": 0.0,
+        "flag_rate": 0.3333333333333333,
+        "pr_auc": 1.0,
+        "roc_auc": 1.0
+      }
+    }
+  }
+}

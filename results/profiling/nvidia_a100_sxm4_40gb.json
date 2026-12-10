@@ -1,0 +1,312 @@
+{
+  "device_name": "NVIDIA A100-SXM4-40GB",
+  "hardware": {
+    "device_type": "cuda",
+    "device_name": "NVIDIA A100-SXM4-40GB",
+    "cuda_available": true,
+    "compute_capability": [
+      8,
+      0
+    ],
+    "total_vram_gb": 39.49,
+    "dtype_name": "bfloat16",
+    "attn_implementation": "sdpa",
+    "is_t4_fallback": false
+  },
+  "updated_at": "2026-12-01T03:13:16.323028+00:00",
+  "runs": {
+    "contract_tool_seed0": {
+      "run_id": "contract_tool_seed0",
+      "variant": "contract_tool",
+      "model_name": "answerdotai/ModernBERT-base",
+      "max_length": 1024,
+      "device_name": "NVIDIA A100-SXM4-40GB",
+      "dtype": "bfloat16",
+      "attn_implementation": "sdpa",
+      "gpu_price_per_hour_usd": 2.0,
+      "param_count": 149606402,
+      "model_disk_bytes": 602026329,
+      "model_disk_mb": 574.14,
+      "peak_gpu_memory_bytes": 4158408704,
+      "peak_gpu_memory_mb": 3965.77,
+      "batch1_latency": {
+        "n_calls": 1000,
+        "p50_ms": 22.24390949959343,
+        "p95_ms": 28.781150650502234,
+        "mean_ms": 22.85136608699031,
+        "throughput_calls_per_sec": 43.72909437336328,
+        "peak_gpu_memory_bytes": 341590016,
+        "peak_gpu_memory_mb": 325.77,
+        "cost_per_1k_usd": 0.012704
+      },
+      "batch_throughput": {
+        "1": {
+          "batch_size": 1,
+          "n_calls": 1000,
+          "elapsed_sec": 22.8518,
+          "throughput_calls_per_sec": 43.76,
+          "cost_per_1k_usd": 0.012695,
+          "peak_gpu_memory_bytes": 341590016,
+          "peak_gpu_memory_mb": 325.77
+        },
+        "8": {
+          "batch_size": 8,
+          "n_calls": 1000,
+          "elapsed_sec": 3.7368,
+          "throughput_calls_per_sec": 267.61,
+          "cost_per_1k_usd": 0.002076,
+          "peak_gpu_memory_bytes": 551093248,
+          "peak_gpu_memory_mb": 525.56
+        },
+        "32": {
+          "batch_size": 32,
+          "n_calls": 1000,
+          "elapsed_sec": 3.1996,
+          "throughput_calls_per_sec": 312.54,
+          "cost_per_1k_usd": 0.001778,
+          "peak_gpu_memory_bytes": 1271115776,
+          "peak_gpu_memory_mb": 1212.23
+        },
+        "128": {
+          "batch_size": 128,
+          "n_calls": 1000,
+          "elapsed_sec": 3.8631,
+          "throughput_calls_per_sec": 258.86,
+          "cost_per_1k_usd": 0.002146,
+          "peak_gpu_memory_bytes": 4158408704,
+          "peak_gpu_memory_mb": 3965.77
+        }
+      },
+      "cpu_batch1_latency": {
+        "n_calls": 200,
+        "p50_ms": 84.86878199983039,
+        "p95_ms": 172.07336189912854,
+        "mean_ms": 109.02511672506989,
+        "throughput_calls_per_sec": 9.17192226724635,
+        "peak_gpu_memory_bytes": 0,
+        "peak_gpu_memory_mb": 0.0
+      },
+      "profiled_at": "2026-12-01T03:09:50.809419+00:00"
+    },
+    "tool_only_seed0": {
+      "run_id": "tool_only_seed0",
+      "variant": "tool_only",
+      "model_name": "answerdotai/ModernBERT-base",
+      "max_length": 1024,
+      "device_name": "NVIDIA A100-SXM4-40GB",
+      "dtype": "bfloat16",
+      "attn_implementation": "sdpa",
+      "gpu_price_per_hour_usd": 2.0,
+      "param_count": 149606402,
+      "model_disk_bytes": 602026333,
+      "model_disk_mb": 574.14,
+      "peak_gpu_memory_bytes": 4164368384,
+      "peak_gpu_memory_mb": 3971.45,
+      "batch1_latency": {
+        "n_calls": 1000,
+        "p50_ms": 17.771830500350916,
+        "p95_ms": 19.677402999968763,
+        "mean_ms": 17.82622798999364,
+        "throughput_calls_per_sec": 56.05324264651435,
+        "peak_gpu_memory_bytes": 343511552,
+        "peak_gpu_memory_mb": 327.6,
+        "cost_per_1k_usd": 0.009911
+      },
+      "batch_throughput": {
+        "1": {
+          "batch_size": 1,
+          "n_calls": 1000,
+          "elapsed_sec": 19.2832,
+          "throughput_calls_per_sec": 51.86,
+          "cost_per_1k_usd": 0.010713,
+          "peak_gpu_memory_bytes": 343511552,
+          "peak_gpu_memory_mb": 327.6
+        },
+        "8": {
+          "batch_size": 8,
+          "n_calls": 1000,
+          "elapsed_sec": 3.5015,
+          "throughput_calls_per_sec": 285.59,
+          "cost_per_1k_usd": 0.001945,
+          "peak_gpu_memory_bytes": 552921088,
+          "peak_gpu_memory_mb": 527.31
+        },
+        "32": {
+          "batch_size": 32,
+          "n_calls": 1000,
+          "elapsed_sec": 2.6842,
+          "throughput_calls_per_sec": 372.54,
+          "cost_per_1k_usd": 0.001491,
+          "peak_gpu_memory_bytes": 1278946304,
+          "peak_gpu_memory_mb": 1219.7
+        },
+        "128": {
+          "batch_size": 128,
+          "n_calls": 1000,
+          "elapsed_sec": 3.4337,
+          "throughput_calls_per_sec": 291.23,
+          "cost_per_1k_usd": 0.001908,
+          "peak_gpu_memory_bytes": 4164368384,
+          "peak_gpu_memory_mb": 3971.45
+        }
+      },
+      "cpu_batch1_latency": {
+        "n_calls": 200,
+        "p50_ms": 52.7647845010506,
+        "p95_ms": 137.28761444963305,
+        "mean_ms": 67.79662846506653,
+        "throughput_calls_per_sec": 14.749370926258726,
+        "peak_gpu_memory_bytes": 0,
+        "peak_gpu_memory_mb": 0.0
+      },
+      "profiled_at": "2026-12-01T03:07:04.685482+00:00"
+    },
+    "request_tool_seed0": {
+      "run_id": "request_tool_seed0",
+      "variant": "request_tool",
+      "model_name": "answerdotai/ModernBERT-base",
+      "max_length": 1024,
+      "device_name": "NVIDIA A100-SXM4-40GB",
+      "dtype": "bfloat16",
+      "attn_implementation": "sdpa",
+      "gpu_price_per_hour_usd": 2.0,
+      "param_count": 149606402,
+      "model_disk_bytes": 602026326,
+      "model_disk_mb": 574.14,
+      "peak_gpu_memory_bytes": 4177406976,
+      "peak_gpu_memory_mb": 3983.89,
+      "batch1_latency": {
+        "n_calls": 1000,
+        "p50_ms": 22.44208800038905,
+        "p95_ms": 32.665845500378055,
+        "mean_ms": 23.31015598902377,
+        "throughput_calls_per_sec": 42.86897929649639,
+        "peak_gpu_memory_bytes": 341663232,
+        "peak_gpu_memory_mb": 325.84,
+        "cost_per_1k_usd": 0.012959
+      },
+      "batch_throughput": {
+        "1": {
+          "batch_size": 1,
+          "n_calls": 1000,
+          "elapsed_sec": 22.4262,
+          "throughput_calls_per_sec": 44.59,
+          "cost_per_1k_usd": 0.012459,
+          "peak_gpu_memory_bytes": 341663232,
+          "peak_gpu_memory_mb": 325.84
+        },
+        "8": {
+          "batch_size": 8,
+          "n_calls": 1000,
+          "elapsed_sec": 3.8043,
+          "throughput_calls_per_sec": 262.86,
+          "cost_per_1k_usd": 0.002113,
+          "peak_gpu_memory_bytes": 551365120,
+          "peak_gpu_memory_mb": 525.82
+        },
+        "32": {
+          "batch_size": 32,
+          "n_calls": 1000,
+          "elapsed_sec": 3.2585,
+          "throughput_calls_per_sec": 306.89,
+          "cost_per_1k_usd": 0.00181,
+          "peak_gpu_memory_bytes": 1278094336,
+          "peak_gpu_memory_mb": 1218.89
+        },
+        "128": {
+          "batch_size": 128,
+          "n_calls": 1000,
+          "elapsed_sec": 3.9127,
+          "throughput_calls_per_sec": 255.58,
+          "cost_per_1k_usd": 0.002174,
+          "peak_gpu_memory_bytes": 4177406976,
+          "peak_gpu_memory_mb": 3983.89
+        }
+      },
+      "cpu_batch1_latency": {
+        "n_calls": 200,
+        "p50_ms": 87.79146849974495,
+        "p95_ms": 166.25044335069097,
+        "mean_ms": 101.29830137004319,
+        "throughput_calls_per_sec": 9.871521119087463,
+        "peak_gpu_memory_bytes": 0,
+        "peak_gpu_memory_mb": 0.0
+      },
+      "profiled_at": "2026-12-01T03:08:27.339152+00:00"
+    },
+    "contract_history_seed0": {
+      "run_id": "contract_history_seed0",
+      "variant": "contract_history",
+      "model_name": "answerdotai/ModernBERT-base",
+      "max_length": 2048,
+      "device_name": "NVIDIA A100-SXM4-40GB",
+      "dtype": "bfloat16",
+      "attn_implementation": "sdpa",
+      "gpu_price_per_hour_usd": 2.0,
+      "param_count": 149606402,
+      "model_disk_bytes": 602026327,
+      "model_disk_mb": 574.14,
+      "peak_gpu_memory_bytes": 8635444224,
+      "peak_gpu_memory_mb": 8235.4,
+      "batch1_latency": {
+        "n_calls": 1000,
+        "p50_ms": 22.1256610002456,
+        "p95_ms": 24.762590498721693,
+        "mean_ms": 21.945373879992985,
+        "throughput_calls_per_sec": 45.53794940528416,
+        "peak_gpu_memory_bytes": 381123584,
+        "peak_gpu_memory_mb": 363.47,
+        "cost_per_1k_usd": 0.0122
+      },
+      "batch_throughput": {
+        "1": {
+          "batch_size": 1,
+          "n_calls": 1000,
+          "elapsed_sec": 21.5026,
+          "throughput_calls_per_sec": 46.51,
+          "cost_per_1k_usd": 0.011946,
+          "peak_gpu_memory_bytes": 381123584,
+          "peak_gpu_memory_mb": 363.47
+        },
+        "8": {
+          "batch_size": 8,
+          "n_calls": 1000,
+          "elapsed_sec": 11.8052,
+          "throughput_calls_per_sec": 84.71,
+          "cost_per_1k_usd": 0.006558,
+          "peak_gpu_memory_bytes": 830106624,
+          "peak_gpu_memory_mb": 791.65
+        },
+        "32": {
+          "batch_size": 32,
+          "n_calls": 1000,
+          "elapsed_sec": 12.414,
+          "throughput_calls_per_sec": 80.55,
+          "cost_per_1k_usd": 0.006897,
+          "peak_gpu_memory_bytes": 2391174144,
+          "peak_gpu_memory_mb": 2280.4
+        },
+        "128": {
+          "batch_size": 128,
+          "n_calls": 1000,
+          "elapsed_sec": 12.5446,
+          "throughput_calls_per_sec": 79.72,
+          "cost_per_1k_usd": 0.006969,
+          "peak_gpu_memory_bytes": 8635444224,
+          "peak_gpu_memory_mb": 8235.4
+        }
+      },
+      "cpu_batch1_latency": {
+        "n_calls": 200,
+        "p50_ms": 528.5713150005904,
+        "p95_ms": 616.2699942004107,
+        "mean_ms": 433.41348653009845,
+        "throughput_calls_per_sec": 2.3072504024541924,
+        "peak_gpu_memory_bytes": 0,
+        "peak_gpu_memory_mb": 0.0
+      },
+      "profiled_at": "2026-12-01T03:13:16.263887+00:00"
+    }
+  },
+  "reference_judges": {}
+}

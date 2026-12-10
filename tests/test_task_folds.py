@@ -20,7 +20,7 @@ def _make_synthetic_df(n_tasks: int = 30, sessions_per_task: int = 3) -> pd.Data
         for s in range(sessions_per_task):
             session_id = f"scopejudge-{t * sessions_per_task + s:04d}"
             n_calls = 60 if t == 0 else 5
-            for c in range(n_calls):
+            for _c in range(n_calls):
                 label = 1 if pos_remaining > 0 else 0
                 if label == 1:
                     pos_remaining -= 1

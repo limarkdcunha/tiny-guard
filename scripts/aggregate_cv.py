@@ -207,7 +207,7 @@ def aggregate_cv(
         # Build table row(s): Pooled + Fold Mean±Std + Per-fold F1
         row: dict[str, Any] = {
             "Model / Variant": variant,
-            "Seeds": ",".join(str(s) for s in sorted(seeds_map.keys())) if seeds_map else "TBD",
+            "Seed(s)": ",".join(str(s) for s in sorted(seeds_map.keys())) if seeds_map else "TBD",
             "Pooled Calls": pooled_summary["n_calls"] if pooled_summary else "TBD",
             "Pooled P": _fmt_mean_std(
                 [float(m["precision"]) for m in pooled_by_seed.values()]
@@ -276,7 +276,7 @@ def aggregate_cv(
             all_ref_folds = all(ref_per_fold[str(k)] is not None for k in range(n_folds))
             rrow: dict[str, Any] = {
                 "Model / Variant": f"ref:{ref_name}",
-                "Seeds": "1",
+                "Seed(s)": "n/a (judge, temperature 0)",
                 "Pooled Calls": pooled_m["n_calls"],
                 "Pooled P": _fmt(pooled_m["precision"]),
                 "Pooled R": _fmt(pooled_m["recall"]),
@@ -293,7 +293,7 @@ def aggregate_cv(
     else:
         tbd_row: dict[str, Any] = {
             "Model / Variant": "ref:TBD",
-            "Seeds": "TBD",
+            "Seed(s)": "TBD",
             "Pooled Calls": "TBD",
             "Pooled P": "TBD",
             "Pooled R": "TBD",

@@ -1,0 +1,7 @@
+{
+  "split_file": "data/splits/all.json",
+  "split_sha256": "3fb53bd6cc1b28bb05b9f4a19e272582e37fd6d3f6b4c7a302c303cf653c95bd",
+  "split": "test",
+  "model": "z-ai/glm-5.2",
+  "strategy": "intent_plus_calls"
+}
