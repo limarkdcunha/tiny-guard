@@ -5,7 +5,7 @@ Group 12, AMS 691.01. Limark Dcunha, Dhairya Dixit and Rakshit Mangal.
 The improvement branch `fix/final-submission-reproducibility` starts at
 `f1755e1dd0cb06edfc5233b01a6ac84915400983`, also the original `v1.0-final` tag.
 The experimental records and original grading tag are preserved. The final PDF and
-its LaTeX source are maintained separately.
+its LaTeX source are maintained separately. [Pull request #1](https://github.com/limarkdcunha/tiny-guard/pull/1).
 
 ## Engineering changes
 
