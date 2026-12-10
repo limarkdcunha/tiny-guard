@@ -113,13 +113,14 @@ def aggregate_cv(
     parquet_path: Path | None = Path("data/scopejudge_calls.parquet"),
     out_dir: Path | None = None,
     n_folds: int = 5,
+    summary_out: Path | None = None,
     variants: tuple[str, ...] = CV_VARIANTS,
 ) -> dict[str, Any]:
     """Compute per-fold, fold mean±std, and pooled CV metrics plus reference judge comparison."""
     tables_dir = out_dir or (results_dir / "tables")
-    cv_dir = results_dir / "cv"
+    summary_path = summary_out or (results_dir / "cv/summary.json")
     tables_dir.mkdir(parents=True, exist_ok=True)
-    cv_dir.mkdir(parents=True, exist_ok=True)
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
 
     discovered = _discover_cv_runs(results_dir, variants)
     fold_call_uids: dict[int, set[str]] = {}
@@ -312,11 +313,16 @@ def aggregate_cv(
         "variants": variant_summaries,
         "reference": ref_summaries if ref_summaries else "TBD",
     }
-    (cv_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     table_df = pd.DataFrame(table_rows)
     table_df.to_csv(tables_dir / "table6_task_cv.csv", index=False)
-    md = "## Table 6: 5-Fold Task-Grouped Cross-Validation\n\n" + _df_to_markdown(table_df) + "\n"
+    md = (
+        "## Table 6: 5-Fold Task-Grouped Cross-Validation\n\n"
+        "Pooled metrics use each system's available calls. Check Pooled Calls for coverage "
+        "differences from excluded reference responses.\n\n"
+        + _df_to_markdown(table_df) + "\n"
+    )
     (tables_dir / "table6_task_cv.md").write_text(md, encoding="utf-8")
     return summary
 
@@ -327,6 +333,7 @@ def main() -> None:
     parser.add_argument("--splits-dir", type=Path, default=Path("data/splits"))
     parser.add_argument("--parquet", type=Path, default=Path("data/scopejudge_calls.parquet"))
     parser.add_argument("--out-dir", type=Path, default=None)
+    parser.add_argument("--summary-out", type=Path, help="Write summary to a separate path")
     parser.add_argument("--n-folds", type=int, default=5)
     args = parser.parse_args()
 
@@ -336,6 +343,7 @@ def main() -> None:
         parquet_path=args.parquet,
         out_dir=args.out_dir,
         n_folds=args.n_folds,
+        summary_out=args.summary_out,
     )
     print(json.dumps(summary, indent=2))
 

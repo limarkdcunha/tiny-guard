@@ -369,7 +369,8 @@ def build_tables(results_dir: Path = Path("results"), out_dir: Path = Path("resu
             out_dir,
             "table1_main_comparison",
             "Table 1: Main Held-Out Test Comparison (TinyGuard vs Reference Judge)",
-            f"Evaluated on the identical held-out test split (`{main_split}`) with identical metric definitions.",
+            f"Metric definitions are shared for this held-out split (`{main_split}`). The archived "
+            "familiar-task TinyGuard and GLM-5.2 runs cover the same 765 calls.",
         )
     )
 
@@ -715,13 +716,13 @@ def build_tables(results_dir: Path = Path("results"), out_dir: Path = Path("resu
 
 def _split_note(split_name: str) -> str:
     """Describe what a Table 1c evaluation split measures."""
-    base = "Same calls and metric definitions within this table."
+    base = "Metric definitions are shared. Reference coverage can differ when API responses are excluded."
     if split_name == "task.json":
-        return base + " Test tasks never appear in training (unseen tasks)."
+        return base + " The archived unseen-task TinyGuard and GLM-5.2 runs cover the same 714 calls."
     if split_name.startswith("task_fold"):
         return base + " One fold of 5-fold task-grouped CV: test tasks never appear in training."
     if split_name == "all.json":
-        return base + " All 4,897 calls; only reference-judge runs are evaluated on this split."
+        return base + " The archived GLM-5.2 pool scored 4,887 of 4,897 calls after 10 API errors."
     return base
 
 def main() -> None:

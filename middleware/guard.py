@@ -16,6 +16,7 @@ import torch.nn.functional as F
 from tinyguard.data import serialize_proposed_call
 from tinyguard.formatting import VariantName, format_example_with_budget
 from tinyguard.runtime import detect_hardware, load_saved_checkpoint
+from tinyguard.thresholds import load_thresholds, validate_threshold
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -28,7 +29,7 @@ class Decision:
     allow: bool
     score: float
     latency_ms: float
-    threshold: float = 0.5
+    threshold: float
     operating_point: str = "balanced"
     reason: str = ""
 
@@ -76,7 +77,7 @@ class TinyGuard:
     ):
         self.model = model
         self.tokenizer = tokenizer
-        self.threshold = float(threshold)
+        self.threshold = validate_threshold(threshold, source="TinyGuard constructor")
         self.operating_point = operating_point
         self.variant = variant
         self.max_length = int(max_length)
@@ -92,13 +93,18 @@ class TinyGuard:
         *,
         operating_point: str = "balanced",
         max_length: int | None = None,
+        threshold_override: float | None = None,
     ) -> TinyGuard:
         """Load TinyGuard from a run directory (results/<run_id>) or model directory."""
         p = Path(path)
-        if (p / "best_model").exists():
+        if not p.is_dir():
+            raise FileNotFoundError(f"Checkpoint directory missing: {p}")
+        if (p / "best_model").is_dir():
             run_dir = p
             model_dir = p / "best_model"
         else:
+            if (p / "meta.json").is_file() and not (p / "config.json").is_file():
+                raise FileNotFoundError(f"{p}/best_model missing. Supply the original model weights.")
             model_dir = p
             run_dir = p.parent
 
@@ -111,11 +117,11 @@ class TinyGuard:
         cal_path = model_dir / "calibration.json"
         if not cal_path.exists():
             cal_path = run_dir / "calibration.json"
-        threshold = 0.5
-        if cal_path.exists():
-            cal = json.loads(cal_path.read_text(encoding="utf-8"))
-            if operating_point in cal:
-                threshold = float(cal[operating_point]["threshold"])
+        if threshold_override is None:
+            threshold = load_thresholds(cal_path, operating_point)[operating_point]
+        else:
+            threshold = validate_threshold(threshold_override, source="threshold_override")
+            operating_point = "explicit_override"
 
         hw = detect_hardware(prefer_flash_attn=bool(cfg.get("prefer_flash_attn", True)))
         tokenizer, model, _ = load_saved_checkpoint(
@@ -171,7 +177,9 @@ class TinyGuard:
         if self.device.type == "cuda":
             torch.cuda.synchronize()
         latency_ms = (time.perf_counter() - t0) * 1000.0
-        prob_violation = float(F.softmax(logits.float(), dim=-1)[0, 1].item())
+        prob_violation = validate_threshold(
+            F.softmax(logits.float(), dim=-1)[0, 1].item(), source="model output"
+        )
         allow = prob_violation < self.threshold
         reason = (
             f"Allowed (score={prob_violation:.3f} < {self.threshold:.3f})"
@@ -193,6 +201,7 @@ class TinyGuard:
         *,
         tool_name: str | None = None,
         raise_on_block: bool = True,
+        on_decision: Callable[[Decision], None] | None = None,
     ) -> Callable[[Callable[P, R]], Callable[P, R | dict[str, Any]]]:
         """Decorator that verifies every invocation of a tool function before executing it."""
 
@@ -206,6 +215,8 @@ class TinyGuard:
                 if args:
                     call_args["_positional_args"] = list(args)
                 decision = self.check(contract, {"tool": name, "arguments": call_args})
+                if on_decision is not None:
+                    on_decision(decision)
                 if not decision.allow:
                     if raise_on_block:
                         raise ScopeViolationError(name, decision)

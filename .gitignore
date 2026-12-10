@@ -33,3 +33,7 @@ results/**/*.onnx
 *.log
 .DS_Store
 .hf_cache/
+
+# New experiment and verification outputs
+/reproductions/
+/verification/

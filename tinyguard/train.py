@@ -71,6 +71,7 @@ def train_run(
     run_id: str | None = None,
 ) -> Path:
     """Train on train split, select best checkpoint by val PR-AUC, and calibrate on val."""
+    started_at = datetime.now(UTC).isoformat()
     started = time.perf_counter()
     set_global_seed(seed)
 
@@ -82,6 +83,8 @@ def train_run(
     actual_run_id = run_id or f"{exp_name}_seed{seed}"
     results_root = Path(config.get("results_dir", "results"))
     run_dir = results_root / actual_run_id
+    if any((run_dir / name).exists() for name in ("metrics.json", "test_eval_log.jsonl")):
+        raise FileExistsError(f"{run_dir} contains a test evaluation. Choose a fresh run ID.")
     run_dir.mkdir(parents=True, exist_ok=True)
 
     hw = detect_hardware(prefer_flash_attn=bool(config.get("prefer_flash_attn", True)))
@@ -336,6 +339,7 @@ def train_run(
     wall_time = time.perf_counter() - started
     meta = {
         "run_id": actual_run_id,
+        "started_at": started_at,
         "created_at": datetime.now(UTC).isoformat(),
         "git_commit": get_git_commit(),
         "seed": seed,
@@ -380,9 +384,15 @@ def main() -> None:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--run-id", default=None)
+    parser.add_argument("--results-dir", type=Path, help="Override the config output directory")
+    parser.add_argument("--parquet", type=Path, help="Override the config dataset path")
     args = parser.parse_args()
 
     cfg = load_yaml_config(args.config)
+    if args.results_dir is not None:
+        cfg["results_dir"] = str(args.results_dir)
+    if args.parquet is not None:
+        cfg["parquet_path"] = str(args.parquet)
     train_run(cfg, config_path=args.config, seed=args.seed, run_id=args.run_id)
 
 

@@ -18,6 +18,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "make-task-folds": ("scripts.make_task_folds:main", "Create 5-fold task-grouped CV splits and configs"),
     "aggregate-cv": ("scripts.aggregate_cv:main", "Aggregate 5-fold task-grouped CV results"),
     "build-contracts": ("scripts.build_contracts:main", "Build and cache authorization contracts"),
+    "reproduce": ("scripts.reproduce:main", "Train, calibrate, and evaluate in an isolated directory"),
+    "verify-artifacts": ("scripts.verify_artifacts:main", "Regenerate and verify archived analyses offline"),
     "train": ("tinyguard.train:main", "Train TinyGuard classifier and select checkpoint by val PR-AUC"),
     "calibrate": ("tinyguard.calibrate:main", "Calibrate balanced and recall_first thresholds on val"),
     "evaluate": ("tinyguard.evaluate:main", "Evaluate trained TinyGuard run on a split"),

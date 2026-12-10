@@ -34,11 +34,34 @@ def evaluate_run(
     evaluation of the same run is refused unless ``force=True``; each test evaluation is
     appended to ``test_eval_log.jsonl`` so repeated looks at test stay auditable.
     """
+    if split != "test":
+        return _evaluate(run_dir, split, batch_size, n_bootstrap, bootstrap_seed, force)
+
+    lock = run_dir / ".test-evaluation.lock"
+    try:
+        lock.mkdir()
+    except FileExistsError as exc:
+        raise RuntimeError(f"Test evaluation already in progress or interrupted: {lock}") from exc
+    try:
+        return _evaluate(run_dir, split, batch_size, n_bootstrap, bootstrap_seed, force)
+    finally:
+        lock.rmdir()
+
+
+def _evaluate(
+    run_dir: Path, split: str, batch_size: int | None, n_bootstrap: int,
+    bootstrap_seed: int, force: bool,
+) -> dict[str, Any]:
     if split == "test" and (run_dir / "metrics.json").exists() and not force:
         raise RuntimeError(
             f"{run_dir}/metrics.json already exists: this run was already evaluated on test. "
             "Re-evaluating on test breaks the 'evaluate once' rule; pass --force only if the "
             "earlier evaluation was broken, and report that it was redone."
+        )
+    if not (run_dir / "best_model").is_dir():
+        raise FileNotFoundError(
+            f"{run_dir}/best_model missing. Archived metrics do not include model weights; "
+            "supply the original checkpoint or reproduce in a new directory."
         )
     meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
     cfg = meta["config"]
