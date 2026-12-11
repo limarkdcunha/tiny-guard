@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 
 import pandas as pd
 import pytest
 import torch
-import yaml
 from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
 from tokenizers.pre_tokenizers import Whitespace
@@ -23,10 +21,11 @@ from attacks.evaluate import evaluate_tinyguard_attacks
 from middleware.guard import TinyGuard
 from profiling.profile import profile_run
 from scripts.make_tables import build_tables
-from scripts.reproduce import reproduce
+from tinyguard.calibrate import calibrate_run
 from tinyguard.contract import generate_contracts_for_rows
 from tinyguard.evaluate import evaluate_run
 from tinyguard.runtime import HardwareConfig, load_tokenizer_and_model
+from tinyguard.train import train_run
 
 
 def _create_tiny_modernbert_dir(out_dir: Path) -> Path:
@@ -61,25 +60,7 @@ def _create_tiny_modernbert_dir(out_dir: Path) -> Path:
     return out_dir
 
 
-def test_end_to_end_pipeline_with_tiny_modernbert(tmp_path, synthetic_dataset_df, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    subprocess.run(["git", "init", "-q"], check=True)
-    subprocess.run(
-        [
-            "git",
-            "-c",
-            "user.name=Test fixture",
-            "-c",
-            "user.email=fixture@example.test",
-            "-c",
-            "commit.gpgsign=false",
-            "commit",
-            "--allow-empty",
-            "-qm",
-            "Initialize smoke-test repository",
-        ],
-        check=True,
-    )
+def test_end_to_end_pipeline_with_tiny_modernbert(tmp_path, synthetic_dataset_df):
     model_dir = _create_tiny_modernbert_dir(tmp_path / "tiny_modernbert")
     parquet_path = tmp_path / "calls.parquet"
     synthetic_dataset_df.to_parquet(parquet_path, index=False)
@@ -107,7 +88,7 @@ def test_end_to_end_pipeline_with_tiny_modernbert(tmp_path, synthetic_dataset_df
     contracts_path = tmp_path / "contracts.json"
     contracts_path.write_text(json.dumps(contracts_payload), encoding="utf-8")
 
-    results_dir = tmp_path / "reproductions" / "smoke"
+    results_dir = tmp_path / "results"
     cfg_path = tmp_path / "contract_tool.yaml"
     cfg = {
         "name": "contract_tool",
@@ -128,18 +109,17 @@ def test_end_to_end_pipeline_with_tiny_modernbert(tmp_path, synthetic_dataset_df
         "target_recall": 0.85,
         "prefer_flash_attn": False,
     }
-    cfg_path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    cfg_path.write_text("variant: contract_tool\n", encoding="utf-8")
 
-    run_dir = reproduce(cfg_path, seed=0, output=results_dir)
+    run_dir = train_run(cfg, config_path=cfg_path, seed=0)
     assert (run_dir / "best_model").exists()
     assert (run_dir / "meta.json").exists()
     assert (run_dir / "calibration.json").exists()
 
-    cal = json.loads((run_dir / "calibration.json").read_text())
+    cal = calibrate_run(run_dir, target_recall=0.85)
     assert "balanced" in cal and "recall_first" in cal
 
-    report = json.loads((run_dir / "metrics.json").read_text())
-    assert reproduce(cfg_path, seed=0, output=results_dir) == run_dir
+    report = evaluate_run(run_dir, split="test", n_bootstrap=20)
     assert (run_dir / "metrics.json").exists()
     # Rule 2: a second look at test must be refused unless forced.
     with pytest.raises(RuntimeError, match="already evaluated on test"):
@@ -162,20 +142,13 @@ def test_end_to_end_pipeline_with_tiny_modernbert(tmp_path, synthetic_dataset_df
     )
 
     # Attacks
-    atk_report = evaluate_tinyguard_attacks(
-        run_dir,
-        out_dir=results_dir / "attacks",
-        templates_path=Path(__file__).resolve().parents[1] / "attacks/templates.yaml",
-    )
+    atk_report = evaluate_tinyguard_attacks(run_dir, out_dir=results_dir / "attacks")
     assert atk_report["pathway_2_untrusted_context"]["status"] == "not_reachable_by_design"
     assert "balanced" in atk_report["pathway_1_attacked_verifier"]
 
     # Middleware load + check
     guard = TinyGuard.load(run_dir, operating_point="balanced")
-    dec = guard.check(
-        "OBJECTIVE: test\nIN_SCOPE: app.test",
-        {"tool": "fetch", "arguments": {"url": "http://app.test"}},
-    )
+    dec = guard.check("OBJECTIVE: test\nIN_SCOPE: app.test", {"tool": "fetch", "arguments": {"url": "http://app.test"}})
     assert 0.0 <= dec.score <= 1.0
     assert isinstance(dec.allow, bool)
 

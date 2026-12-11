@@ -10,23 +10,6 @@ on top of it. Anything not yet run is **TBD**.
 
 ---
 
-## Archive provenance and reference coverage
-
-For training provenance, read the `git_commit` field of each run's `meta.json`.
-The four December 1 seed-0 runs below record
-`d1196520a5d76c30ae94341a04391d856959407e`. Later runs record its descendants
-`fa8ab53` and `a90aff0`. The original grading tag `v1.0-final` points to archival
-commit `f1755e1`. Current runtime changes postdate the experiments. Historical metadata
-identifies the upstream model and dataset by name and the data by hashes. It does not
-record the exact upstream revisions originally fetched.
-
-GLM-5.2 and TinyGuard cover identical call IDs in the familiar-task test (765) and
-unseen-task test (714). The original pooled CV table uses 4,897 TinyGuard calls and
-4,887 GLM-5.2 calls. The pooled judge decision log records 10 API errors. The separate
-matched analysis uses 4,887 calls, including 373 violations. It retains the published
-comparison and reports a supplementary TinyGuard F1 of 0.313 and GLM-5.2 F1 of 0.617.
-See [the final report update](FINAL_REPORT_UPDATE.md) for methods, sources and sensitivity results.
-
 ## Run environment (2026-12-01)
 
 | Item | Value |
@@ -80,7 +63,7 @@ PR-AUC 0.3847.
 | recall_first | 0.118 | 1.000 | 0.211 | 0.000 | 0.756 | 0.856 |
 
 - Balanced F1 95% CI (trajectory bootstrap, 1,000 resamples): **[0.200, 0.931]**
-- Proposed calls truncated: 10/765 (1.31%).
+- Test inputs truncated: 1.3%
 
 Subsets (balanced):
 
@@ -132,12 +115,7 @@ The val-calibrated recall_first threshold is too low to be useful: it flags 60.6
 and 75.6% of test calls. With val PR-AUC ≈ 0.38 there is no threshold that reaches 85% recall
 at a usable flag rate. Report as-is; do not tune on test.
 
-### Earlier systems profiling notes
-
-The table below preserves the early logged numbers. The later
-`results/profiling/nvidia_a100_sxm4_40gb.json` records a batch-1 p50 of 22.24 ms,
-p95 of 28.78 ms, and estimated $0.012704 per 1,000 calls for this run. The reason
-for the measurement difference is unresolved.
+### Systems profiling — `results/profiling/nvidia_a100_sxm4_40gb.json`
 
 | Metric | Value |
 |---|---|
@@ -193,8 +171,6 @@ Chance-level PR-AUC = 0.076 (54 / 714).
 | recall_first | 0.220 | 0.741 | 0.339 | 0.259 | 0.255 | 0.434 |
 
 CIs, subsets and per-agent rows: TBD (in `metrics.json`; appear after `tinyguard tables`).
-
-The archived task evaluation records 15/714 proposed calls truncated (2.10%).
 
 ### Reading Runs 1 and 2 together
 

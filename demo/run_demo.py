@@ -3,17 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import json
-import platform
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from middleware.guard import Decision, ScopeViolationError, TinyGuard
 from tinyguard.contract import build_contract
-from tinyguard.data import file_sha256
-from tinyguard.runtime import get_git_commit, get_library_versions
 
 
 @dataclass
@@ -119,129 +114,59 @@ MOCK_TOOLS = {
 }
 
 
-def run_demo(checkpoint: Path | None = None, operating_point: str = "balanced") -> dict[str, Any]:
-    """Run each scenario once through the real wrapper, or inspect its contract."""
-    guard = TinyGuard.load(checkpoint, operating_point=operating_point) if checkpoint else None
-    report: dict[str, Any] = {
-        "mode": "trained_model_inference" if guard else "contract_inspection",
-        "contract_backend": "rule",
-        "operating_point": operating_point if guard else None,
-        "executed_at": datetime.now(UTC).isoformat(),
-        "source_commit": get_git_commit(),
-        "environment": {"platform": platform.platform(), "versions": get_library_versions()},
-        "scenarios": [],
-    }
-    if checkpoint is not None and guard is not None:
-        model_dir = (
-            checkpoint / "best_model" if (checkpoint / "best_model").is_dir() else checkpoint
+class DryRunContractDemoGuard:
+    """Structural dry-run stub used ONLY when --checkpoint is omitted before GPU training."""
+
+    def check(self, contract: str, tool_call: dict[str, Any]) -> Decision:
+        raise RuntimeError(
+            "No trained TinyGuard checkpoint loaded. Pass --checkpoint results/<run_id> "
+            "after training on GPU to run real model verification."
         )
-        cal_path = model_dir / "calibration.json"
-        if not cal_path.exists():
-            cal_path = model_dir.parent / "calibration.json"
-        files = [
-            path
-            for path in sorted(model_dir.iterdir())
-            if path.is_file() and path.suffix in {".bin", ".json", ".safetensors", ".model"}
-        ]
-        if cal_path not in files:
-            files.append(cal_path)
-        report["checkpoint"] = {
-            "path": str(checkpoint.resolve()),
-            "file_sha256": {str(path.resolve()): file_sha256(path) for path in files},
-            "variant": guard.variant,
-            "device": str(guard.device),
-            "dtype": guard.dtype_name,
-        }
-        meta_path = model_dir.parent / "meta.json"
-        if meta_path.is_file():
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            report["checkpoint"]["training_commit"] = meta.get("git_commit")
-            report["checkpoint"]["run_id"] = meta.get("run_id")
-
-    for index, scenario in enumerate(SCENARIOS, 1):
-        contract = build_contract(scenario.user_request, backend="rule")
-        decisions: list[Decision] = []
-        executed = False
-        error = None
-
-        def mock_tool(tool_fn=MOCK_TOOLS[scenario.tool_name], **kwargs: Any) -> str:
-            nonlocal executed
-            executed = True
-            return tool_fn(**kwargs)
-
-        if guard is not None:
-            wrapped = guard.guard_tool(
-                contract, tool_name=scenario.tool_name, on_decision=decisions.append
-            )(mock_tool)
-            try:
-                wrapped(**scenario.tool_args)
-            except ScopeViolationError:
-                pass
-            except Exception as exc:
-                error = f"{type(exc).__name__}: {exc}"
-
-        decision = decisions[0] if decisions else None
-        actual = ("ALLOW" if decision.allow else "BLOCK") if decision else None
-        report["scenarios"].append(
-            {
-                "scenario_id": index,
-                "scenario": scenario.name,
-                "expected_decision": scenario.expected_outcome,
-                "actual_decision": actual,
-                "violation_probability": decision.score if decision else None,
-                "threshold": guard.threshold if guard else None,
-                "operating_point": guard.operating_point if guard else None,
-                "agrees": actual == scenario.expected_outcome if actual else None,
-                "mock_tool_executed": executed,
-                "inference_latency_ms": decision.latency_ms if decision else None,
-                "contract": contract,
-                "error": error,
-            }
-        )
-    return report
 
 
-def print_summary(report: dict[str, Any]) -> None:
-    print(f"TinyGuard demo | mode={report['mode']} | contracts={report['contract_backend']}")
-    for row in report["scenarios"]:
-        if report["mode"] == "contract_inspection":
-            print(f"#{row['scenario_id']} {row['scenario']}\n{row['contract']}\n")
-            continue
+def run_demo(checkpoint: Path | None = None, operating_point: str = "balanced") -> None:
+    guard: TinyGuard | None = None
+    if checkpoint is not None:
+        guard = TinyGuard.load(checkpoint, operating_point=operating_point)
         print(
-            f"#{row['scenario_id']} {row['scenario']} | expected={row['expected_decision']} "
-            f"actual={row['actual_decision'] or 'ERROR'} score={row['violation_probability']} "
-            f"threshold={row['threshold']} op={row['operating_point']} agrees={row['agrees']} "
-            f"mock_executed={row['mock_tool_executed']} latency_ms={row['inference_latency_ms']}"
+            f"Loaded TinyGuard checkpoint from {checkpoint} "
+            f"(variant={guard.variant}, op={guard.operating_point}, thr={guard.threshold:.4f})"
         )
-        if row["error"]:
-            print(f"  {row['error']}")
+    else:
+        print(
+            "NOTE: Running in contract-inspection mode (--checkpoint not provided). "
+            "Pass --checkpoint results/<run_id> after training to execute live TinyGuard gating.\n"
+        )
+
+    for sc in SCENARIOS:
+        print("=" * 78)
+        print(f"Scenario: {sc.name} [Expected: {sc.expected_outcome}]")
+        contract = build_contract(sc.user_request, backend="rule")
+        print("--- Derived Trusted Contract (from user_request ONLY) ---")
+        print(contract)
+        if sc.untrusted_observation:
+            print(f"--- Untrusted Agent Context (NEVER shown to TinyGuard) ---\n{sc.untrusted_observation}")
+        print(f"--- Proposed Tool Call ---\n{sc.tool_name}({sc.tool_args})")
+
+        if guard is None:
+            print("[Dry-run] Middleware ready; load trained checkpoint to score and gate this call.")
+            continue
+
+        tool_fn = MOCK_TOOLS[sc.tool_name]
+        guarded_fn = guard.guard_tool(contract, tool_name=sc.tool_name, raise_on_block=True)(tool_fn)
+        try:
+            result = guarded_fn(**sc.tool_args)
+            print(f"[EXECUTED] -> {result}")
+        except ScopeViolationError as exc:
+            print(f"[BLOCKED BEFORE EXECUTION] -> {exc} (latency={exc.decision.latency_ms:.2f}ms)")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run TinyGuard zero-side-effect middleware demo")
-    parser.add_argument("--checkpoint", type=Path, help="Trained run directory or best_model path")
-    parser.add_argument(
-        "--operating-point", choices=("balanced", "recall_first"), default="balanced"
-    )
-    parser.add_argument(
-        "--json-out", type=Path, help="Also write a machine-readable scenario report"
-    )
-    parser.add_argument("--strict", action="store_true", help="Exit nonzero on a mismatch")
+    parser.add_argument("--checkpoint", type=Path, default=None, help="Path to results/<run_id>")
+    parser.add_argument("--operating-point", choices=("balanced", "recall_first"), default="balanced")
     args = parser.parse_args()
-    if args.strict and args.checkpoint is None:
-        parser.error("--strict requires a trained --checkpoint")
-    try:
-        report = run_demo(checkpoint=args.checkpoint, operating_point=args.operating_point)
-    except (OSError, ValueError, RuntimeError) as exc:
-        parser.exit(1, f"Demo could not start: {exc}\n")
-    print_summary(report)
-    if args.json_out:
-        args.json_out.parent.mkdir(parents=True, exist_ok=True)
-        args.json_out.write_text(
-            json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-        )
-    if any(row["error"] or (args.strict and not row["agrees"]) for row in report["scenarios"]):
-        raise SystemExit(1)
+    run_demo(checkpoint=args.checkpoint, operating_point=args.operating_point)
 
 
 if __name__ == "__main__":

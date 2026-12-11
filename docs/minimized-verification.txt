@@ -1,0 +1,6 @@
+$ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=2 .venv/bin/pytest -q -rs
+.....................................................                    [100%]
+53 passed in 6.44s
+
+$ .venv/bin/ruff check .
+All checks passed!

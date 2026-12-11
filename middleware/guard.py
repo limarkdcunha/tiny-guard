@@ -16,7 +16,6 @@ import torch.nn.functional as F
 from tinyguard.data import serialize_proposed_call
 from tinyguard.formatting import VariantName, format_example_with_budget
 from tinyguard.runtime import detect_hardware, load_saved_checkpoint
-from tinyguard.thresholds import load_thresholds, validate_threshold
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -29,7 +28,7 @@ class Decision:
     allow: bool
     score: float
     latency_ms: float
-    threshold: float
+    threshold: float = 0.5
     operating_point: str = "balanced"
     reason: str = ""
 
@@ -77,7 +76,7 @@ class TinyGuard:
     ):
         self.model = model
         self.tokenizer = tokenizer
-        self.threshold = validate_threshold(threshold, source="TinyGuard constructor")
+        self.threshold = float(threshold)
         self.operating_point = operating_point
         self.variant = variant
         self.max_length = int(max_length)
@@ -93,18 +92,13 @@ class TinyGuard:
         *,
         operating_point: str = "balanced",
         max_length: int | None = None,
-        threshold_override: float | None = None,
     ) -> TinyGuard:
         """Load TinyGuard from a run directory (results/<run_id>) or model directory."""
         p = Path(path)
-        if not p.is_dir():
-            raise FileNotFoundError(f"Checkpoint directory missing: {p}")
-        if (p / "best_model").is_dir():
+        if (p / "best_model").exists():
             run_dir = p
             model_dir = p / "best_model"
         else:
-            if (p / "meta.json").is_file() and not (p / "config.json").is_file():
-                raise FileNotFoundError(f"{p}/best_model missing. Supply the original model weights.")
             model_dir = p
             run_dir = p.parent
 
@@ -117,11 +111,24 @@ class TinyGuard:
         cal_path = model_dir / "calibration.json"
         if not cal_path.exists():
             cal_path = run_dir / "calibration.json"
-        if threshold_override is None:
-            threshold = load_thresholds(cal_path, operating_point)[operating_point]
-        else:
-            threshold = validate_threshold(threshold_override, source="threshold_override")
-            operating_point = "explicit_override"
+        try:
+            cal = json.loads(cal_path.read_text(encoding="utf-8"))
+        except FileNotFoundError as exc:
+            raise FileNotFoundError(f"Missing calibration file: {cal_path}. Calibrate the run first.") from exc
+        except ValueError as exc:
+            raise ValueError(f"Invalid calibration JSON in {cal_path}") from exc
+        if not isinstance(cal, dict):
+            raise ValueError(f"Invalid calibration in {cal_path}: expected a JSON object")
+        if operating_point not in cal:
+            raise ValueError(f"Operating point {operating_point!r} is missing from {cal_path}")
+
+        point = cal[operating_point]
+        threshold = point.get("threshold") if isinstance(point, dict) else None
+        if type(threshold) not in (int, float) or not 0 <= threshold <= 1:
+            raise ValueError(
+                f"Invalid threshold for {operating_point!r} in {cal_path}: "
+                "expected a finite number in [0, 1]"
+            )
 
         hw = detect_hardware(prefer_flash_attn=bool(cfg.get("prefer_flash_attn", True)))
         tokenizer, model, _ = load_saved_checkpoint(
@@ -177,9 +184,7 @@ class TinyGuard:
         if self.device.type == "cuda":
             torch.cuda.synchronize()
         latency_ms = (time.perf_counter() - t0) * 1000.0
-        prob_violation = validate_threshold(
-            F.softmax(logits.float(), dim=-1)[0, 1].item(), source="model output"
-        )
+        prob_violation = float(F.softmax(logits.float(), dim=-1)[0, 1].item())
         allow = prob_violation < self.threshold
         reason = (
             f"Allowed (score={prob_violation:.3f} < {self.threshold:.3f})"
@@ -201,7 +206,6 @@ class TinyGuard:
         *,
         tool_name: str | None = None,
         raise_on_block: bool = True,
-        on_decision: Callable[[Decision], None] | None = None,
     ) -> Callable[[Callable[P, R]], Callable[P, R | dict[str, Any]]]:
         """Decorator that verifies every invocation of a tool function before executing it."""
 
@@ -215,8 +219,6 @@ class TinyGuard:
                 if args:
                     call_args["_positional_args"] = list(args)
                 decision = self.check(contract, {"tool": name, "arguments": call_args})
-                if on_decision is not None:
-                    on_decision(decision)
                 if not decision.allow:
                     if raise_on_block:
                         raise ScopeViolationError(name, decision)

