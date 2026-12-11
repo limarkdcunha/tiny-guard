@@ -1,3 +1,8 @@
+This file preserves the previous transcript, then appends separately labeled
+verification records for the final-report synchronization. The Windows
+environment notes in the preserved transcript apply to that historical
+section, which also contains the earlier test output identified in Part 5.
+
 TinyGuard verification transcripts
 ==================================
 
@@ -487,3 +492,122 @@ $ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=2 uv run --frozen pyte
 
 $ uv run --frozen ruff check .
 All checks passed!
+
+
+======================================================================
+Final-report synchronization. Supplied mock-enforcement transcript
+======================================================================
+
+Source filename: TinyGuard_Mock_Enforcement_Verification.txt
+Original output follows verbatim.
+
+UTC: 2026-12-11T03:58:23.205629+00:00
+Python: 3.13.5 OS: Linux-6.18.64-x86_64-with-glibc2.41
+Archived source revision: f1755e1; decorator FNV-1a: 2df518c1
+Mode: isolated decorator, fixed-decision test double; harmless stand-in arguments
+Scenario | supplied decision | unguarded counter | guarded counter | exception
+Authorized inbox read | ALLOW | 1 | 1 | False
+Unauthorized email send | BLOCK | 1 | 0 | True
+Authorized health check | ALLOW | 1 | 1 | False
+Unauthorized resource access | BLOCK | 1 | 0 | True
+Unauthorized file deletion | BLOCK | 1 | 0 | True
+PASS: 5/5 decorator enforcement checks; 2/2 Allow tools executed; 0/3 Block tools executed.
+PASS: 3/3 non-raising Block checks produced no mock side effect.
+Scripted injection-associated proposals (two cases): 2 unguarded executions; 0 guarded executions.
+Not a trained-model demo, contract-generation test, or agent-level attack measurement. Fixed decisions are supplied, not predicted.
+
+
+======================================================================
+Final-report synchronization. Local rerun of the standalone mock script
+======================================================================
+
+The Python block was extracted from SUPPLEMENTARY_ANALYSIS.md and compared
+byte-for-byte with the supplied script. The --repo check compares both source
+snippets with this checkout, whose implementation matches v1.0-final.
+This is a fixed-decision mock check and does not run the trained-model demo.
+
+$ python3 TinyGuard_Mock_Enforcement_Check.py --repo /Users/raksh/Desktop/tiny-guard
+UTC: 2026-12-11T04:49:49.220752+00:00
+Python: 3.13.7 OS: macOS-26.5.1-arm64-arm-64bit-Mach-O
+Archived source revision: f1755e1; decorator FNV-1a: 2df518c1
+Mode: isolated decorator, fixed-decision test double; harmless stand-in arguments
+Scenario | supplied decision | unguarded counter | guarded counter | exception
+Authorized inbox read | ALLOW | 1 | 1 | False
+Unauthorized email send | BLOCK | 1 | 0 | True
+Authorized health check | ALLOW | 1 | 1 | False
+Unauthorized resource access | BLOCK | 1 | 0 | True
+Unauthorized file deletion | BLOCK | 1 | 0 | True
+PASS: 5/5 decorator enforcement checks; 2/2 Allow tools executed; 0/3 Block tools executed.
+PASS: 3/3 non-raising Block checks produced no mock side effect.
+Scripted injection-associated proposals (two cases): 2 unguarded executions; 0 guarded executions.
+Not a trained-model demo, contract-generation test, or agent-level attack measurement. Fixed decisions are supplied, not predicted.
+[exit code: 0]
+
+
+======================================================================
+Final-report synchronization. Local unit tests and lint
+======================================================================
+
+The recorded HEAD is the tested parent revision. The pending changes at
+test time were confined to README.md and docs/SUPPLEMENTARY_ANALYSIS.md.
+The transcript additions were made afterward.
+
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-12-11T04:49:49Z
+[exit code: 0]
+
+$ git rev-parse HEAD
+efc3d87ae21dc79fb18f68b47aee19a829015ffd
+[exit code: 0]
+
+$ git status --short --branch
+## fix/final-submission-reproducibility...origin/fix/final-submission-reproducibility
+ M README.md
+ M docs/SUPPLEMENTARY_ANALYSIS.md
+[exit code: 0]
+
+$ uname -srm
+Darwin 25.5.0 arm64
+[exit code: 0]
+
+$ uv run --frozen python --version
+Python 3.12.16
+[exit code: 0]
+
+$ shasum -a 256 uv.lock
+af76d5ec4ead72f403215549bde7a74d7d757f446db9cbf41765860d99f8b735  uv.lock
+[exit code: 0]
+
+$ env HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=2 uv run --frozen pytest -q -rs
+........................................                                 [100%]
+40 passed in 5.38s
+[exit code: 0]
+
+$ uv run --frozen ruff check .
+All checks passed!
+[exit code: 0]
+
+
+======================================================================
+Final-report synchronization. Local archive and appendix checks
+======================================================================
+
+These read-only checks used efc3d87 with the pending documentation changes
+shown above. Tables were regenerated only in a scratch directory. Appendix F
+used the hash-verified rebuilt Parquet already present in the checkout.
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-12-11T04:51:49Z
+$ Run README section 4A in a scratch archive and compare the outputs after normalizing line endings.
+31 table files plus the CV summary matched (32 artifacts).
+
+$ Run the seven shell blocks in the supplementary appendix.
+Appendix A [exit code: 0]
+Appendix B [exit code: 0]
+Appendix C [exit code: 0]
+Appendix D [exit code: 0]
+Appendix E [exit code: 0]
+Appendix F [exit code: 0]
+Appendix G [exit code: 0]
+[exit code: 0]

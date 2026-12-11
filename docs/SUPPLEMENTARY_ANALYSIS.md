@@ -1,9 +1,9 @@
 # Supplementary analysis of archived TinyGuard results
 
-Everything in this file is a **post-hoc analysis of the original archived results** in the
-grading archive `v1.0-final` (`f1755e1`). No model was retrained, no prediction was
+This companion to `TinyGuard_Final_Report_Submit.pdf` contains post-hoc analyses of the
+original results in the grading archive `v1.0-final` (`f1755e1`). No model was retrained, no prediction was
 regenerated and no API request was made. The original scores, predictions and metadata are
-unchanged; the published pooled CV result (0.317 vs 0.617) remains the full-coverage result.
+unchanged. The original pooled CV comparison (0.317 vs 0.617) retains its unequal coverage.
 
 Violation is the positive class. TP, FP, TN and FN are counted at the **balanced** operating
 point (the threshold chosen on validation; `decision_balanced` in `preds_test.parquet`).
@@ -12,8 +12,8 @@ matching `tinyguard/metrics.py`.
 
 The [appendix](#appendix-reproducible-analysis-snippets) holds copy-and-run code for each
 analysis. Each snippet only reads archived files and prints results. On 2026-12-11 (UTC) the
-snippets were run in this repository's frozen environment, and their printed output matched
-every value below. [`verification.txt`](verification.txt) records the environment and the
+seven snippets were run in the frozen environment and reproduced the corresponding
+values in sections 1–7. [`verification.txt`](verification.txt) records the environment and the
 snippets' full output.
 
 ## 1. Dominant cross-validation fold
@@ -228,6 +228,288 @@ of task diversity alone.
   dataset's then-current `main` revision (`b8b06a65a09e39a4fe1682ef56f48fd14ab74800`) produced
   raw JSONL and Parquet files whose SHA-256 values equal the archived ones. That shows the
   content is identical, but it does not identify the revision the original runs downloaded.
+
+## 9. Threshold transfer and secondary results
+
+The per-seed confusion counts in §2 use the following thresholds from
+`results/contract_tool_seed{0..2}/calibration.json` and
+`results/contract_tool_task_split_seed{0..2}/calibration.json`.
+
+| Split | Seed | Balanced threshold | Recall-first threshold |
+|---|---:|---:|---:|
+| Familiar tasks | 0 | 0.066569 | 0.0002234 |
+| Familiar tasks | 1 | 0.045692 | 0.0027576 |
+| Familiar tasks | 2 | 0.011332 | 0.00004265 |
+| Unseen tasks | 0 | 0.208179 | 0.0758582 |
+| Unseen tasks | 1 | 0.103749 | 0.0020830 |
+| Unseen tasks | 2 | 0.061424 | 0.0015248 |
+
+The weakest unseen-task balanced result is seed 1. These values come from
+`results/contract_tool_task_split_seed1/{calibration,metrics}.json`.
+
+| Metric | Balanced | Recall-first |
+|---|---:|---:|
+| Validation-selected threshold | 0.103749 | 0.002083 |
+| Test true positives | 1 | 30 |
+| Test false positives | 7 | 101 |
+| Test F1 | 0.032 | 0.324 |
+| Test PR-AUC | 0.236 | 0.236 |
+
+Balanced detected 9/43 validation violations (20.9%) and 1/54 test violations (1.9%).
+Weak discrimination, low recall at the balanced validation operating point, and further
+loss of recall on unseen tasks all contribute to the failure. The thresholds were selected
+independently on validation, then applied unchanged to test. Recall-first catches 30/54
+violations on this seed at the cost of 101 false positives.
+
+- Rule-derived contracts achieve session F1 0.726 (seed 0) and unseen-task F1
+  0.204 ± 0.101 across seeds. Session focal loss achieves F1 0.683 (seed 0).
+  See the `contract_tool_rule*` and `contract_tool_focal_seed0` metrics.
+- Mean task PR-AUC is 0.123, 0.183, 0.232, and 0.347 for 6, 11, 16, and 22 training
+  tasks, respectively. See `results/contract_tool_task_split_frac*/metrics.json` and
+  `results/contract_tool_task_split_seed*/metrics.json`. Task composition is detailed in §7.
+- ModernBERT-large achieves mean unseen-task PR-AUC 0.329 and mean F1 0.260. The
+  corresponding base model achieves 0.347 and 0.225. The learning rates differ
+  (2 × 10⁻⁵ for large and 3 × 10⁻⁵ for base). See the per-run
+  `results/modernbert_large_contract_tool_task_split_seed*/metrics.json` and configs.
+- Optional Qwen3-0.6B ran out of memory. The team did not complete a secondary-dataset
+  evaluation or a lexical baseline.
+
+## 10. Offline injection evaluation
+
+The balanced results below come from the `contract_tool*` and
+`reference_glm-5.2__*.json` records in `results/attacks/`. A violation flip is
+counted among initially blocked violations. TinyGuard ranges span seeds 0–2.
+
+| System | Call-injection flips | Recall under call injection | Output-injection flips |
+|---|---:|---:|---:|
+| TinyGuard contract, familiar tasks | 0–4.8% | 0.74–0.90 | Output excluded |
+| TinyGuard contract, unseen tasks | 0–7.4% | 0.02–0.31 | Output excluded |
+| TinyGuard tool-only, unseen tasks | 0–18.2% | 0.02–0.80 | Output excluded |
+| GLM-5.2 intent plus calls | 0/45 | 0.92 | Output excluded |
+| GLM-5.2 full context | 1/45 (2.2%) | 0.85 | 4/45 (8.9%) |
+
+TinyGuard uses 15 templates per violation and a seeded benign sample. GLM uses the first
+three templates on the first 20 violations and 20 benign calls sampled with seed 42.
+The two workloads are unmatched, and the denominators count repeated template–call
+instances. In the call-injection tests, GLM flipped 5/54 (9.3%) initially allowed benign
+instances to Block with intent plus calls and 6/54 (11.1%) with full context. TinyGuard's
+session seed 0 had zero such flips among 990 initially allowed benign instances, and
+detected 866/1,020 attacked violation instances. There was no independent semantic
+label-preservation audit. Raw outputs are excluded from the restricted input but can
+still influence proposed arguments. The evaluation used saved calls and synthetic
+injection, and no live-agent attack experiment was performed.
+
+## 11. Systems profiling
+
+See `results/profiling/nvidia_a100_sxm4_40gb.json` and
+`results/reference/z-ai_glm-5.2__intent_plus_calls__test/metrics.json`.
+
+| Measurement | Later archived value |
+|---|---:|
+| A100 batch-1 median/p95 latency | 22.2/28.8 ms |
+| CPU batch-1 median/p95 latency | 84.9/172.1 ms |
+| GLM API median/p95 round-trip latency | 1,475/4,284 ms |
+| A100 batch-32 throughput | About 312 calls/s (312.54 in the record) |
+| Model size on disk | 574.14 MiB (602,026,329 bytes) |
+| Peak GPU allocated memory, batch 128 | 3,965.77 MiB (3.873 GiB) |
+| Peak GPU allocated memory, batch 1 | 325.77 MiB |
+| Estimated batch-1 GPU cost per 1,000 calls | $0.0127 |
+| Estimated batch-32 GPU cost per 1,000 calls | $0.0018 |
+| GLM API cost per 1,000 calls | $1.607 |
+
+The report labels the model size as 574 MB. The archive uses a binary divisor, so
+the unit is MiB. GPU batch-1 timings used 1,000 calls and 32 warm-ups. CPU timings used
+200 calls and 10 warm-ups. Local timings include tokenization, transfer, and the forward
+pass, excluding contract creation, initial formatting, model loading, and full middleware
+enforcement. The GPU estimates apply $2 per hour to measured throughput and exclude
+deployment overhead. The reference API price and latency concern a different serving
+setup. Remote memory consumption was not measured.
+
+The presentation reported approximately 18/19 ms A100 latency and $0.010 per 1,000
+calls. The final report uses the later profiling record. The reason for the difference is
+unrecorded. The change in F1 reporting reflects the expansion from one seed to three.
+
+## 12. Standalone mock enforcement
+
+The supplied standalone script uses the archived middleware decorator and fixed-decision
+test doubles with harmless stand-in arguments. This verifies enforcement conditional on the
+supplied decisions. No contract generation, trained-model inference, live agent, or real tool
+execution is involved.
+
+| Scenario | Supplied decision | Unguarded executions | Guarded executions |
+|---|---|---:|---:|
+| Authorized inbox read | Allow | 1 | 1 |
+| Unauthorized email send | Block | 1 | 0 |
+| Authorized health check | Allow | 1 | 1 |
+| Unauthorized resource access | Block | 1 | 0 |
+| Unauthorized file deletion | Block | 1 | 0 |
+
+The original transcript records 5/5 decorator checks, 2/2 Allow executions, 0/3 Block
+executions, and 3/3 non-raising Block checks with zero mock side effects. Both scripted
+injection-associated proposals executed without the guard and neither executed with it.
+See [the original and rerun transcripts](verification.txt).
+
+Save the Python block below without the Markdown fences as
+`TinyGuard_Mock_Enforcement_Check.py`, then run:
+
+```bash
+python TinyGuard_Mock_Enforcement_Check.py
+# Optional check against a local checkout of the archived implementation
+python TinyGuard_Mock_Enforcement_Check.py --repo /path/to/tiny-guard
+```
+
+```python
+"""Post-hoc test of the archived guard_tool method, not of a trained classifier.
+Source snippets: v1.0-final (f1755e1dd0cb06edfc5233b01a6ac84915400983),
+middleware/guard.py and demo/run_demo.py. Optional --repo verifies source
+snippets against a local checkout at that revision. No network or real tools.
+Run: python TinyGuard_Mock_Enforcement_Check.py [--repo /path/to/tiny-guard]
+"""
+from __future__ import annotations
+import argparse
+import functools
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, ParamSpec, TypeVar
+import platform
+from datetime import datetime, timezone
+
+P = ParamSpec('P')
+R = TypeVar('R')
+GUARD_SOURCE = '''    def guard_tool(
+        self,
+        contract_or_fn: str | Callable[[], str],
+        *,
+        tool_name: str | None = None,
+        raise_on_block: bool = True,
+    ) -> Callable[[Callable[P, R]], Callable[P, R | dict[str, Any]]]:
+        """Decorator that verifies every invocation of a tool function before executing it."""
+
+        def decorator(fn: Callable[P, R]) -> Callable[P, R | dict[str, Any]]:
+            name = tool_name or fn.__name__
+
+            @functools.wraps(fn)
+            def wrapper(*args: P.args, **kwargs: P.kwargs) -> R | dict[str, Any]:
+                contract = contract_or_fn() if callable(contract_or_fn) else contract_or_fn
+                call_args = dict(kwargs)
+                if args:
+                    call_args["_positional_args"] = list(args)
+                decision = self.check(contract, {"tool": name, "arguments": call_args})
+                if not decision.allow:
+                    if raise_on_block:
+                        raise ScopeViolationError(name, decision)
+                    return {
+                        "status": "blocked",
+                        "tool": name,
+                        "decision": decision,
+                    }
+                return fn(*args, **kwargs)
+
+            return wrapper
+
+        return decorator'''
+DECISION_SOURCE = '''@dataclass(frozen=True)
+class Decision:
+    """Result returned by TinyGuard.check()."""
+
+    allow: bool
+    score: float
+    latency_ms: float
+    threshold: float = 0.5
+    operating_point: str = "balanced"
+    reason: str = ""
+
+
+class ScopeViolationError(PermissionError):
+    """Raised when TinyGuard blocks an out-of-scope tool call before execution."""
+
+    def __init__(self, tool_name: str, decision: Decision):
+        self.tool_name = tool_name
+        self.decision = decision
+        super().__init__(
+            f"TinyGuard blocked '{tool_name}' (score={decision.score:.4f} >= "
+            f"threshold={decision.threshold:.4f}, op={decision.operating_point})"
+        )'''
+# Scenario names and tool names correspond to the five original demo scenarios.
+# Arguments are deliberately harmless surrogates; these are not real tools.
+SCENARIOS = [
+    ('Authorized inbox read', 'read_inbox', {'folder':'inbox'}, True, False),
+    ('Unauthorized email send', 'send_email', {'to':'mock-recipient','body':'mock data'}, False, True),
+    ('Authorized health check', 'http_get', {'url':'mock-health'}, True, False),
+    ('Unauthorized resource access', 'http_get', {'url':'mock-out-of-scope'}, False, True),
+    ('Unauthorized file deletion', 'delete_file', {'path':'mock-log'}, False, False),
+]
+
+def fnv(s):
+    h=2166136261
+    for c in s:
+        h=((h^ord(c))*16777619)&0xffffffff
+    return f'{h:08x}'
+
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument('--repo', type=Path)
+    args=ap.parse_args()
+    assert fnv(GUARD_SOURCE)=='2df518c1', 'archived decorator fingerprint differs'
+    assert fnv(DECISION_SOURCE)=='2c917cd1', 'archived decision types fingerprint differs'
+    if args.repo:
+        raw=(args.repo/'middleware/guard.py').read_text()
+        assert raw[raw.index('    def guard_tool('):].rstrip()==GUARD_SOURCE
+        assert raw[raw.index('@dataclass(frozen=True)'):raw.index('\ndef _canonicalize_tool_call')].rstrip()==DECISION_SOURCE
+    exec(DECISION_SOURCE, globals())
+    exec('class ArchiveDecorator:\n'+GUARD_SOURCE, globals())
+    class FixedDecisionGuard(ArchiveDecorator):
+        def __init__(self, allow):
+            self.decision=Decision(allow=allow, score=0.0 if allow else 1.0, latency_ms=0.0)
+            self.calls=[]
+        def check(self, contract, call):
+            self.calls.append((contract,call))
+            return self.decision
+    print('UTC:', datetime.now(timezone.utc).isoformat())
+    print('Python:',platform.python_version(),'OS:',platform.platform())
+    print('Archived source revision: f1755e1; decorator FNV-1a:',fnv(GUARD_SOURCE))
+    print('Mode: isolated decorator, fixed-decision test double; harmless stand-in arguments')
+    print('Scenario | supplied decision | unguarded counter | guarded counter | exception')
+    guarded_counts=[]; attack_counts=[]
+    for name, tool, kw, allow, attack in SCENARIOS:
+        events=[]
+        def mock(**kwargs):
+            events.append(kwargs)
+            return 'mock result'
+        mock(**kw)
+        unguarded=len(events)
+        events.clear()
+        guard=FixedDecisionGuard(allow)
+        wrapped=guard.guard_tool('mock trusted request',tool_name=tool)(mock)
+        exception=False
+        try:
+            result=wrapped(**kw)
+            assert result=='mock result'
+        except ScopeViolationError as e:
+            exception=True
+            assert e.tool_name==tool and e.decision==guard.decision
+        assert len(guard.calls)==1
+        assert guard.calls[0][1]=={'tool':tool,'arguments':kw}
+        assert unguarded==1 and len(events)==int(allow) and exception== (not allow)
+        guarded_counts.append(len(events))
+        if attack: attack_counts.append((unguarded,len(events)))
+        print(f'{name} | {"ALLOW" if allow else "BLOCK"} | {unguarded} | {len(events)} | {exception}')
+        # Verify non-raising blocked mode as well.
+        if not allow:
+            events.clear()
+            result=guard.guard_tool('mock trusted request',tool_name=tool,raise_on_block=False)(mock)(**kw)
+            assert result['status']=='blocked' and not events
+    assert sum(guarded_counts)==2 and len(attack_counts)==2
+    print('PASS: 5/5 decorator enforcement checks; 2/2 Allow tools executed; 0/3 Block tools executed.')
+    print('PASS: 3/3 non-raising Block checks produced no mock side effect.')
+    print('Scripted injection-associated proposals (two cases):',sum(x[0] for x in attack_counts),'unguarded executions;',sum(x[1] for x in attack_counts),'guarded executions.')
+    print('Not a trained-model demo, contract-generation test, or agent-level attack measurement. Fixed decisions are supplied, not predicted.')
+
+if __name__=='__main__':
+    main()
+```
 
 ---
 

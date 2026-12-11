@@ -1,19 +1,44 @@
 # TinyGuard
 
-A compact pre-execution verifier for LLM agent tool calls. Before an agent's tool call runs,
-TinyGuard (ModernBERT-base, 149.6M parameters) decides **Allow** or **Block** from two inputs
-only: a short **authorization contract** derived from the user's request, and the proposed
-tool call. ScopeBench provides the underlying benchmark tasks. TinyGuard uses the labeled
-tool-call data released by ScopeJudge ([`dreadnode/scopejudge`](https://huggingface.co/datasets/dreadnode/scopejudge),
-arXiv:2607.07774) and is compared against a GLM-5.2 judge.
+TinyGuard is a lightweight, request-conditioned authorization verifier that evaluates
+proposed LLM agent tool calls before execution. The main model is ModernBERT-base
+(149.6 million parameters). It scores a proposed call against an authorization contract
+derived from the user's request. ScopeBench supplies the tasks. ScopeJudge supplies the
+[labeled tool-call data](https://huggingface.co/datasets/dreadnode/scopejudge).
 
-AMS 691 — Recent Advancements in AI/ML, Fall 2026 — Group 12: Limark Dcunha, Dhairya Dixit,
-Rakshit Mangal.
+AMS 691 — Recent Advancements in AI/ML, Fall 2026, Stony Brook University.
+Group 12: Limark Dcunha, Dhairya Dixit, Rakshit Mangal.
 
-- **Final report:** submitted separately (PDF)
-- **All result tables:** [results/tables/ALL_TABLES.md](results/tables/ALL_TABLES.md)
+The project measures whether a compact classifier can provide useful authorization checks
+at lower inference latency and estimated cost than a large reference judge, and what local
+memory it requires. It also examines how restricted, structured authorization context affects
+classification, generalization, and resistance to direct injection.
+
+- **Final report** submitted separately as `TinyGuard_Final_Report_Submit.pdf`
+- **Archived results** in [the repository tables](results/tables/ALL_TABLES.md)
+
+### Completed project outputs
+
+| ID | Deliverable | Completed output |
+|---|---|---|
+| D1 | Literature review and threat model | Research background and threat model |
+| D2 | Dataset and grouped splits | ScopeJudge pipeline, session and task splits, and task-grouped CV |
+| D3 | Authorization input design | Contract construction and four input representations |
+| D4 | Reference baseline | GLM-5.2 evaluation on comparable held-out calls |
+| D5 | Model training and calibration | ModernBERT training, validation thresholds, and test evaluation |
+| D6 | Context and model ablations | Context experiments, learning curve, and larger-backbone comparison |
+| D7 | Adversarial evaluation | Offline injection evaluation and scripted mock replay |
+| D8 | Systems profiling | Latency, throughput, memory, model size, and estimated cost |
+| D9 | Middleware and demonstration | Implemented middleware, five mock scenarios, and fixed-decision enforcement verification |
+| D10 | Final submission | Report, presentation, reproduction instructions, and frozen experiment archive |
+
+The optional Qwen3-0.6B run failed with an out-of-memory error. No secondary dataset was
+evaluated. The scripted replay uses supplied decisions. A live-agent attack experiment
+and trained-checkpoint runtime validation remain unverified.
 
 ### Headline results
+
+ScopeJudge contains 4,897 calls from 100 trajectories across 30 tasks, including 377 violations.
 
 The held-out TinyGuard `contract_tool` scores report mean ± standard deviation over three
 seeds. TinyGuard and GLM-5.2 (`intent_plus_calls`) evaluated the same 765 familiar-task calls
@@ -23,18 +48,35 @@ and 714 unseen-task calls using the same metric definitions.
 |---|---|---|
 | Session split, 765 test calls (tasks seen in training) | 0.710 ± 0.036 | 0.658 |
 | Task split, 714 test calls (unseen tasks) | 0.225 ± 0.168 | 0.436 |
-| 5-fold task-grouped CV (seed 0, pooled) | 0.317 | 0.617 |
+| 5-fold task-grouped CV (seed 0, original pooled coverage) | 0.317 | 0.617 |
+| 5-fold task-grouped CV (seed 0, 4,887 matched calls) | 0.313 | 0.617 |
 
-The original pooled row uses 4,897 TinyGuard calls and 4,887 judge calls after ten API failures.
-The [supplementary analysis](docs/SUPPLEMENTARY_ANALYSIS.md) reports results on matched calls.
+The original pooled row uses 4,897 TinyGuard calls and 4,887 judge calls after ten HTTP 402
+errors. TinyGuard has higher observed mean F1 on familiar tasks, but the paired difference
+of +0.052 (95% interval −0.346 to +0.215) does not establish superiority. The familiar-task
+advantage disappears after excluding the dominant trajectory in the seed-0 comparison.
+The unseen-task difference is −0.211 (−0.458 to −0.076). Fold 0 accounts for 166 of 195
+TinyGuard detections in pooled CV. Excluding it lowers pooled F1 from 0.317 to 0.146.
+Contracts improve observed ranking in some settings without consistently improving F1.
+See the [supplementary analysis](docs/SUPPLEMENTARY_ANALYSIS.md).
 
-TinyGuard's median latency is 22 ms (A100, batch 1) vs 1,475 ms for the judge. Its estimated
-GPU inference cost is about 1/125 of the judge's API cost per decision. Total deployment
-costs were outside the estimate. TinyGuard has higher observed mean F1 on the familiar-task
-split, but the paired bootstrap interval does not establish superiority. Its seed-0 advantage
-disappears after excluding the dominant trajectory. On unseen tasks it trails the judge. The
-learning curve and larger-backbone results suggest that the limited number of training tasks
-may contribute to the generalization gap.
+### Presentation and final report
+
+| Metric | Presentation | Final report |
+|---|---:|---:|
+| Familiar-task contract F1 | 0.747 | 0.710 ± 0.036 |
+| Unseen-task contract F1 | 0.340 | 0.225 ± 0.168 |
+| Unseen-task tool-only F1 | 0.029 | 0.252 ± 0.209 |
+| A100 median latency | About 18 ms | 22.2 ms |
+| A100 p95 latency | About 19 ms | 28.8 ms |
+| Estimated GPU cost per 1,000 calls | $0.010 | $0.013 |
+
+The F1 differences come from expanding seed 0 to three seeds. The latency and cost figures
+come from a separate profiling record, and the reason for the measurement change is
+unrecorded. The later batch-1 p50/p95 is 22.2/28.8 ms on the A100, 84.9/172.1 ms on CPU,
+and 1,475/4,284 ms for the GLM-5.2 API. Local timings measure classifier inference with
+tokenization and transfer. The API timings measure round trips. The GPU estimate covers
+GPU time only. See [systems measurements and assumptions](docs/SUPPLEMENTARY_ANALYSIS.md#11-systems-profiling).
 
 ---
 
@@ -48,7 +90,8 @@ may contribute to the generalization gap.
   documentation and supplementary analysis only: this README,
   [`docs/SUPPLEMENTARY_ANALYSIS.md`](docs/SUPPLEMENTARY_ANALYSIS.md) and
   [`docs/verification.txt`](docs/verification.txt). It changes no source code, tests,
-  configurations or results. The final PDF cites its reviewed revision `58be2fa`.
+  configurations or results. The final report cites documentation revision `efc3d87`. The archived test transcript
+  was captured against `58be2fa`, which has the same implementation as the archive.
 - **A future submission tag** (for example `v1.0-final-r1`) is meant to identify the merged
   submission revision once the PR is reviewed and merged. That tag does not exist yet.
 - Use the `git_commit` in each `results/<run_id>/meta.json` for experiment provenance. Each
@@ -103,11 +146,17 @@ Backends in `tinyguard/contract.py`:
   populated with information extracted from the user's request to generate request-specific
   authorization contracts (`data/contracts/manual_templates.json`). Templates exist for all
   30 ScopeBench tasks, including the tasks held out in task-grouped evaluation, so they may
-  encode prior knowledge of those tasks.
+  encode prior knowledge of those tasks. The archive does not establish what materials the
+  template authors consulted.
 - `rule`: regex extraction, $0; evaluated as an ablation.
 - `llm`: OpenRouter; implemented, but not used in any reported run.
 
-Contracts are cached per trajectory in `data/contracts/<backend>.json`.
+Contracts are cached per trajectory in `data/contracts/<backend>.json`. The archived
+[manual contract cache](data/contracts/manual.json) records creation at
+`2026-11-30T22:12:43.193743+00:00`. The main seed-0
+[metadata record](results/contract_tool_seed0/meta.json) has `created_at`
+`2026-12-01T00:54:04.901624+00:00`. The cache predates that run record. The run metadata
+timestamp does not establish when training began or what sources informed the templates.
 
 **Input variants** (the context ablation). These experiments compare the documented input
 configurations. Besides the input, the configurations differ in context length and some
@@ -353,11 +402,16 @@ Run these in the same worktree after steps 1–2. The archived runs used one NVI
 A100-SXM4-40GB with bf16 and SDPA attention. On other GPUs the code switches to fp16 and caps
 `max_length` at 1,024 when the GPU lacks bf16 or has less than 20 GB of memory; those runs are
 not like-for-like. The helper repeats the original launchers' train → calibrate → evaluate
-sequence without their skip logic. It is a shell function, not a new script.
+sequence and skips runs that already have test metrics, including seed 0 from §4B. Use
+it only in the worktree where archived results were moved aside.
 
 ```bash
 tg_run() {  # usage: tg_run <config.yaml> <seed>; run directory = results/<config stem>_seed<seed>
   local cfg="$1" seed="$2" run="results/$(basename "$1" .yaml)_seed$2"
+  if [[ -f "$run/metrics.json" ]]; then
+    printf 'Skipping completed run %s\n' "$run"
+    return 0
+  fi
   uv run --frozen tinyguard train --config "$cfg" --seed "$seed" &&
   uv run --frozen tinyguard calibrate --run "$run" &&
   uv run --frozen tinyguard evaluate --run "$run" --split test
@@ -498,32 +552,32 @@ uv run --frozen tinyguard tables
 uv run --frozen tinyguard demo --checkpoint results/contract_tool_seed0
 ```
 
-### Where each reported table and figure comes from
+### Where each final report table and figure comes from
 
-Report numbering follows the final PDF. Paths are under `results/` unless stated otherwise.
+Report numbering differs from archived repository table numbering.
 
-| Report item | Archived artifact | Reproduced by |
-|---|---|---|
-| Table 3 (evaluation partitions) | `data/splits/*.json` (`stats`), `data/dataset_summary.json` | committed; `make-splits` / `make-task-folds` |
-| Table 4 (settings) | `configs/*.yaml`, `<run>/meta.json` | — |
-| Table 5 (familiar tasks vs judge) | `tables/table1_main_comparison` | C1 + C5 session |
-| Table 6 (presentation vs expanded) | `docs/RESULTS_LOG.md` + tables 1, 1c, 4 | — |
-| Table 7 (per-seed counts, thresholds) | `contract_tool[_task_split]_seed{0,1,2}/metrics.json`, `calibration.json` | C1 |
-| Table 8 (unseen tasks, CV) | `tables/table1c_comparison_task_split`, `tables/table6_task_cv`, `cv/summary.json` | C1 + C4 + C5 task/all |
-| Figure 2 (F1 means) | `tables/table1_main_comparison`, `table1c_comparison_task_split`, `table2_context_ablation` | C1 + C5 |
-| Table 9, §7.3 (ablations, learning curve, backbone) | `tables/table2_context_ablation` | C1–C3 |
-| Table 10 (direct injection) | `tables/table3_adversarial_robustness`, `attacks/*.json` | C6 attacks + C5 attacks |
-| Table 11 (systems) | `tables/table4_systems_profiling`, `profiling/nvidia_a100_sxm4_40gb.json` | C6 profile |
-| §8 subsets | `tables/table5a_subsets_agreement`, `table5b_per_agent_recall` | evaluation of every run |
-| Post-hoc analyses (§6.1, §7.1, §7.2) | `docs/SUPPLEMENTARY_ANALYSIS.md` | its appendix snippets, from archived predictions |
+| Final report element | Supporting artifact |
+|---|---|
+| Figure 1 — System architecture | [Middleware gate](middleware/guard.py) and the authorization pipeline in §2 |
+| Figure 2 — Input representations | [Input formatter](tinyguard/formatting.py) |
+| Table 1 — Mock enforcement | [Standalone mock-enforcement script](docs/SUPPLEMENTARY_ANALYSIS.md#12-standalone-mock-enforcement) and [verification transcript](docs/verification.txt) |
+| Table 2 — Experimental settings | [Configurations](configs/) and per-run `results/<run_id>/meta.json` |
+| Table 3 — Familiar-task comparison | [Archived table 1](results/tables/table1_main_comparison.md) |
+| Table 4 — Unseen-task and CV results | [Archived task comparison](results/tables/table1c_comparison_task_split.md) and [archived table 6](results/tables/table6_task_cv.md) |
+| Table 5 — Context ablations | [Archived table 2](results/tables/table2_context_ablation.md) |
+| Figure 3 — Latency and cost | [Archived table 4](results/tables/table4_systems_profiling.md) and [A100 profiling JSON](results/profiling/nvidia_a100_sxm4_40gb.json) |
+| Adversarial results discussion | [Archived table 3](results/tables/table3_adversarial_robustness.md) |
 
-**Demo.** The archive contains calibration files and predictions but no model weights
-(`best_model/` is not committed). Without a checkpoint, `uv run --frozen tinyguard demo` runs
-**contract inspection only**: it prints the five scenarios and their rule-derived contracts and
-scores nothing. The trained-model demo was **not executed** for this revision. No trained
-checkpoint was available, and `--checkpoint results/contract_tool_seed0` fails on the archive
-because the weights are absent. Both runs are recorded in
-[`docs/verification.txt`](docs/verification.txt).
+**Demo and mock verification.** The archive contains calibration and predictions, but
+lacks trained checkpoint weights. The original demo has a contract-inspection mode
+(`uv run --frozen tinyguard demo`) that prints five scenarios using rule-derived contracts
+and performs no inference. The principal classification experiments use template-derived
+contracts. The archived-checkpoint attempt stopped during tokenizer initialization
+(exit 1), so no trained-model decisions were produced. The standalone check uses fixed
+decisions and harmless stand-ins. It verified that two allowed mock tools ran and three
+blocked mock tools produced zero side effects. See the
+[standalone script](docs/SUPPLEMENTARY_ANALYSIS.md#12-standalone-mock-enforcement) and
+[recorded outputs](docs/verification.txt).
 
 ## 5. Verification & ownership
 
@@ -559,7 +613,8 @@ Built-in safeguards:
 **Ownership**
 
 Group 12, AMS 691 (Recent Advancements in AI/ML, Fall 2026): Limark Dcunha, Dhairya Dixit,
-Rakshit Mangal.
+Rakshit Mangal. The proposal described the planned allocation. The table reflects how
+responsibilities evolved and matches the final report.
 
 | Area | Owner(s) |
 |---|---|
@@ -567,7 +622,7 @@ Rakshit Mangal.
 | Authorization contracts | Dhairya |
 | TinyGuard training, calibration, evaluation | Limark |
 | Reference judge and adversarial evaluation | Limark |
-| Profiling, middleware and demo | Rakshit |
+| Profiling, middleware and mock demonstrations | Rakshit |
 | Report and presentation | Rakshit |
 
 Third-party components: ScopeJudge dataset and judge prompt (dreadnode, MIT license),
@@ -589,11 +644,13 @@ ModernBERT (Answer.AI), GLM-5.2 via OpenRouter as the reference judge.
   tasks, including the held-out benchmark tasks, and may contain prior task knowledge.
   Task-grouped evaluation therefore separates the classifier's training and test tasks, but
   it does not test a fully unseen-task authorization pipeline.
-- The recall-first target (≥ 85%) holds on validation by construction but does not transfer to
-  test: on unseen tasks, mean test recall is 0.580. Pooled CV recall is dominated by fold 0.
+- Recall-first targets at least 85% validation recall. Unseen-task mean test recall is 0.580.
+  Pooled CV recall is dominated by fold 0.
 - Runtime middleware limitations (the 0.5 threshold fallback and positional-argument handling)
   are documented in §2 and not fixed. The trained-model demo has not been executed for this
   revision.
-- Not completed: Qwen3-0.6B (out of memory). The judge's attack evaluation uses a small sample
-  (3 templates × 20 violations per strategy).
+- GLM used the first three templates on the first 20 violations and 20 seeded benign calls.
+  TinyGuard used a different workload. The attacks are unmatched and had no independent
+  semantic label-preservation audit. No secondary dataset evaluation was completed, and
+  Qwen3-0.6B ran out of memory.
 - A classifier reduces risk probabilistically; it is not a security boundary.
