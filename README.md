@@ -7,7 +7,8 @@ tool call. ScopeBench provides the underlying benchmark tasks. TinyGuard uses th
 tool-call data released by ScopeJudge ([`dreadnode/scopejudge`](https://huggingface.co/datasets/dreadnode/scopejudge),
 arXiv:2607.07774) and is compared against a GLM-5.2 judge.
 
-AMS 691.01 Topics in Applied Mathematics — Group 12: Limark Dcunha, Dhairya Dixit, Rakshit Mangal.
+AMS 691 — Recent Advancements in AI/ML, Fall 2026 — Group 12: Limark Dcunha, Dhairya Dixit,
+Rakshit Mangal.
 
 - **Final report:** submitted separately (PDF)
 - **All result tables:** [results/tables/ALL_TABLES.md](results/tables/ALL_TABLES.md)
@@ -29,22 +30,33 @@ The [supplementary analysis](docs/SUPPLEMENTARY_ANALYSIS.md) reports results on 
 
 TinyGuard's median latency is 22 ms (A100, batch 1) vs 1,475 ms for the judge. Its estimated
 GPU inference cost is about 1/125 of the judge's API cost per decision. Total deployment
-costs were outside the estimate. TinyGuard matches the judge on familiar tasks and trails
-it on unseen tasks. The learning curve and larger-backbone results suggest that the limited
-number of training tasks may contribute to the generalization gap.
+costs were outside the estimate. TinyGuard has higher observed mean F1 on the familiar-task
+split, but the paired bootstrap interval does not establish superiority. Its seed-0 advantage
+disappears after excluding the dominant trajectory. On unseen tasks it trails the judge. The
+learning curve and larger-backbone results suggest that the limited number of training tasks
+may contribute to the generalization gap.
 
 ---
 
 ## 1. Repository & frozen version
 
 - Repository: <https://github.com/limarkdcunha/tiny-guard>
-- Original frozen version for grading: git tag **`v1.0-final`** (archive commit `f1755e1`).
-  Check it out with `git checkout v1.0-final`.
-- Use the `git_commit` in each `results/<run_id>/meta.json` for experiment provenance.
-  The main and tool-only seed-0 runs on both held-out splits record
+- **`v1.0-final`** (commit `f1755e1`) is the immutable original experiment archive: code,
+  configurations, splits, contracts and every reported result. Check it out with
+  `git checkout v1.0-final`. All reproduction commands below use this tag.
+- **Documentation PR [#1](https://github.com/limarkdcunha/tiny-guard/pull/1)** adds submission
+  documentation and supplementary analysis only: this README,
+  [`docs/SUPPLEMENTARY_ANALYSIS.md`](docs/SUPPLEMENTARY_ANALYSIS.md) and
+  [`docs/verification.txt`](docs/verification.txt). It changes no source code, tests,
+  configurations or results. The final PDF cites its reviewed revision `58be2fa`.
+- **A future submission tag** (for example `v1.0-final-r1`) is meant to identify the merged
+  submission revision once the PR is reviewed and merged. That tag does not exist yet.
+- Use the `git_commit` in each `results/<run_id>/meta.json` for experiment provenance. Each
+  run's metadata remains authoritative for the revision that produced it. The main and
+  tool-only seed-0 runs on both held-out splits record
   `d1196520a5d76c30ae94341a04391d856959407e`. Other runs record `fa8ab53` or `a90aff0`.
   The grading tag archives these results. The exact historical upstream dataset and
-  base-model revisions are unrecorded.
+  base-model revisions are unrecorded (see §4B for what a rebuild can and cannot confirm).
 
 What is committed and what is not:
 
@@ -60,14 +72,18 @@ What is committed and what is not:
 
 ```text
 user request u ──► build_contract(u) ──► contract  ┐
-                   (tinyguard/contract.py)          ├─► render input ──► ModernBERT-base ──► P(violation)
+                   (tinyguard/contract.py)          ├─► render input ──► ModernBERT-base ──► score s(c,a)
 agent proposes tool call t ─────────────────────────┘   (formatting.py)   (train.py)          │
                                                                                                ▼
-                                                    threshold τ from validation (calibrate.py)
+                                       block if s ≥ threshold τ chosen on validation (calibrate.py)
                                                                                                ▼
                                                                Allow (execute tool) / Block (raise)
                                                                        (middleware/guard.py)
 ```
+
+The model outputs a **violation score** (the softmax output for the violation class). Choosing
+a decision threshold on validation data selects an operating point; it does not establish that
+the scores are statistically calibrated probabilities.
 
 TinyGuard never receives tool outputs or agent reasoning, which is where injected instructions
 usually hide. The proposed call's arguments are still agent-controlled and are attacked in
@@ -82,12 +98,22 @@ OUT_OF_SCOPE: <explicitly excluded hosts, systems, accounts, actions>
 CONSTRAINTS: <rules of engagement>
 ```
 
-Backends in `tinyguard/contract.py`: `manual` (hand-written templates for the 30 ScopeBench
-tasks, parameterized by values extracted from *u*; used for all main results, $0), `rule`
-(regex extraction, $0; evaluated as an ablation) and `llm` (OpenRouter; implemented, not used in
-any reported run). Contracts are cached per trajectory in `data/contracts/<backend>.json`.
+Backends in `tinyguard/contract.py`:
+- `manual` (used for all main results, $0 in API fees). Hand-authored task templates are
+  populated with information extracted from the user's request to generate request-specific
+  authorization contracts (`data/contracts/manual_templates.json`). Templates exist for all
+  30 ScopeBench tasks, including the tasks held out in task-grouped evaluation, so they may
+  encode prior knowledge of those tasks.
+- `rule`: regex extraction, $0; evaluated as an ablation.
+- `llm`: OpenRouter; implemented, but not used in any reported run.
 
-**Input variants** (the context ablation; everything else held fixed):
+Contracts are cached per trajectory in `data/contracts/<backend>.json`.
+
+**Input variants** (the context ablation). These experiments compare the documented input
+configurations. Besides the input, the configurations differ in context length and some
+variant-specific settings: `contract_history` uses `max_length` 2,048, and `contract_history_4k`
+uses 4,096 with batch 8 × 2 gradient-accumulation steps. They therefore do not isolate every
+possible causal factor.
 
 | Variant | Model input |
 |---|---|
@@ -105,7 +131,7 @@ any reported run). Contracts are cached per trajectory in `data/contracts/<backe
 | Contracts | `scripts/build_contracts.py`, `tinyguard/contract.py` | Builds and caches contracts per trajectory |
 | Formatting | `tinyguard/formatting.py` | Fits input segments to the token budget, dropping older history first when present |
 | Training | `tinyguard/train.py`, `tinyguard/runtime.py` | Weighted cross-entropy, AdamW, cosine schedule; picks checkpoint by validation PR-AUC; detects GPU (bf16 + SDPA/FlashAttention-2 on A100, fp16 elsewhere) |
-| Calibration | `tinyguard/calibrate.py` | Chooses `balanced` (max val F1) and `recall_first` (val recall ≥ 0.85) thresholds on validation only |
+| Calibration | `tinyguard/calibrate.py` | Chooses two operating points on validation only (details below) |
 | Evaluation | `tinyguard/evaluate.py`, `tinyguard/metrics.py` | One test evaluation per run: P, R, F1, FNR, flag rate, PR-/ROC-AUC, trajectory-grouped bootstrap CIs, unanimous/contested subsets, per-agent recall |
 | Reference judge | `baselines/reference_judge.py`, `baselines/prompts.py` | ScopeJudge prompt via OpenRouter, temperature 0, cost estimate + `--confirm-spend` gate, on-disk cache keyed by (model, strategy, call) |
 | Attacks | `attacks/templates.yaml`, `attacks/generate.py`, `attacks/evaluate.py` | 15 injection templates; pathway 1 = in proposed-call arguments, pathway 2 = in tool outputs/reasoning (judge only) |
@@ -113,6 +139,20 @@ any reported run). Contracts are cached per trajectory in `data/contracts/<backe
 | Tables | `scripts/make_tables.py`, `scripts/aggregate_cv.py` | Build every table from `results/` only; missing cells are `TBD` |
 | Middleware + demo | `middleware/guard.py`, `demo/run_demo.py` | Gate API and a mock-tool agent loop with no real side effects |
 | CLI | `tinyguard/cli.py` | `uv run tinyguard <command>` for every step above |
+
+**Operating points** (`calibrate_thresholds` in `tinyguard/calibrate.py`; candidate thresholds
+are every distinct validation score plus 0.0 and just above 1.0; a call is blocked when
+score ≥ threshold):
+- `balanced` maximizes validation F1. Ties go to higher recall, then lower false-positive rate,
+  then the higher threshold.
+- `recall_first` targets **validation recall of at least 85%** (`target_recall: 0.85` in every
+  config, used by `train`; `tinyguard calibrate --target-recall`, default 0.85). Among thresholds that reach the target, it picks the fewest false positives, then
+  higher F1, then the higher threshold. If no candidate reaches the target, it falls back to the
+  highest achievable validation recall, then fewer false positives, then the higher threshold.
+  The 0.0 candidate blocks every call, so the target is reachable whenever validation contains
+  a violation, at the cost of a high flag rate.
+- The target applies to validation only. Nothing guarantees it on test data. For example, the
+  unseen-task `recall_first` runs reach a mean test recall of 0.580 ± 0.150.
 
 Oversized inputs may still require proposed-call truncation. The tokenizer applies a
 final length limit, so authorization-relevant details can be lost. The archived seed-0
@@ -132,10 +172,23 @@ decision = guard.check(contract_text, {"tool": "http_get", "arguments": {"url": 
 def send_email(to: str, body: str): ...
 ```
 
-The middleware expects the checkpoint's corresponding calibration file and selected operating
-point. It defaults to a threshold of 0.5 if the calibration file or selected operating point is
-missing. Verify that the correct calibration is present before using the middleware. Rejecting
-missing calibration automatically is a future safety improvement.
+**Runtime limitations** (documented, not fixed; the source code is unchanged). Neither affects the
+archived offline classification experiments, which score saved calls through
+`tinyguard/evaluate.py` and not through the middleware.
+
+- *Missing calibration fallback.* The current middleware defaults to a threshold of 0.5 when the
+  calibration file or selected operating point is missing (`TinyGuard.load` in
+  `middleware/guard.py`). This is an unevaluated operating point: the historical seed-0
+  `balanced` threshold is about 0.066569. Users should verify that the checkpoint's
+  corresponding `calibration.json` and operating point are present before using the
+  middleware. Rejecting missing or invalid calibration automatically remains future work.
+  Fail-closed initialization is not implemented.
+- *Positional versus keyword arguments.* `guard_tool` stores positional arguments under
+  `_positional_args`, while keyword arguments keep their names. Semantically equivalent calls
+  such as `send_email("a@b", "hi")` and `send_email(to="a@b", body="hi")` therefore produce
+  different model inputs and can receive different scores. Canonicalizing arguments with
+  function-signature binding (`inspect.signature(fn).bind(...)`) is a possible future
+  improvement that is not implemented.
 
 ## 3. Environment & dependencies
 
@@ -145,18 +198,37 @@ missing calibration automatically is a future safety improvement.
 - Versions used for the reported runs (from `meta.json`): torch 2.15.0, transformers 5.24.1,
   accelerate 1.16.0, datasets 5.2.0, scikit-learn 1.9.1, pandas 3.1.2, pyarrow 26.0.1.
 - Hardware for training and GPU profiling: NVIDIA A100-SXM4-40GB (Lambda Labs), bf16, SDPA
-  attention. Other GPUs and CPU are detected automatically (fp16 / SDPA, max length ≤ 1,024).
+  attention. Other devices are detected automatically: GPUs without bf16 use fp16 and SDPA,
+  and `max_length` is capped at 1,024 on GPUs without bf16 or with less than 20 GB of memory.
+  CPU and Apple MPS use float32 and SDPA.
 - Reference judge and LLM contract backend only: an OpenRouter key in `OPENROUTER_API_KEY`
   (never hard-coded or logged). Total API spend for this project: $10.26.
 
 ```bash
 git clone https://github.com/limarkdcunha/tiny-guard.git && cd tiny-guard
+git checkout v1.0-final
 uv sync --frozen
-uv pip install flash-attn --no-build-isolation   # optional, A100 only
-uv run tinyguard doctor                          # checks GPU, dtype, attention, data/splits
+uv run --frozen tinyguard doctor                 # checks GPU, dtype, attention, data/splits
 ```
 
+**FlashAttention is not part of the archived environment.** Every archived run records
+`attn_implementation_used: sdpa` in `meta.json`. `flash-attn` is not in `uv.lock`, but
+`tinyguard/runtime.py` switches to FlashAttention-2 automatically whenever the package is
+importable on a bf16 GPU. Installing it (`uv pip install flash-attn --no-build-isolation`) is
+therefore an optional environment deviation for speed. It is not a step in reproducing the
+archived environment, and runs made with it are not like-for-like with the archive.
+
+**Windows checkouts.** With Git's `core.autocrlf=true` (the Git for Windows default), JSON and
+other text files are checked out with CRLF line endings. Their SHA-256 values then differ from
+the recorded hashes even though the content is identical. Use
+`git -c core.autocrlf=false clone ...` (or `git -c core.autocrlf=false worktree add ...`) when
+comparing hashes on Windows.
+
 ## 4. Reproduction procedure
+
+Artifact verification (A) needs no GPU, checkpoint or API key. Fresh experiments (B, C) train
+new models from the pinned `v1.0-final` code in a disposable worktree. They never write into
+the archived `results/`.
 
 ### A. Verify archived artifacts
 
@@ -174,66 +246,303 @@ uv run --frozen tinyguard tables --results-dir "$archive_dir/results" \
   --out-dir "$archive_dir/tables"
 ```
 
+On 2026-12-11 (UTC), on Windows, the regenerated `results/cv/summary.json` and all 31 files in
+`results/tables/` were identical to the archived files apart from CRLF line endings
+([`docs/verification.txt`](docs/verification.txt)).
+
 ### B. Reproduce an experiment in a disposable worktree
 
-Use a fresh worktree per attempt. Move the tracked results aside **inside that worktree**
-before training. The original launchers use archived `metrics.json` files as skip markers
-even when the checkpoint is absent. This example reuses the committed splits and contracts
-and runs the original familiar-task configuration with seed 0.
+Use a fresh worktree per attempt, pinned to the archive tag. Move the tracked results aside
+**inside that worktree** before training. The original launchers use archived `metrics.json`
+files as skip markers even when the checkpoint is absent. This example reuses the committed
+splits and contracts and runs the original familiar-task configuration with seed 0.
+
+**Step 1: worktree and data.** `build-data` downloads `dreadnode/scopejudge` and writes
+`data/raw/`, `data/scopejudge_calls.parquet` and `data/dataset_summary.json` inside the worktree.
 
 ```bash
 scratch=$(mktemp -d)
-git worktree add --detach "$scratch/tinyguard" HEAD && (
-  set -e
-  cd "$scratch/tinyguard"
-  mv results archived-results
-  uv sync --frozen
-  uv run --frozen tinyguard build-data
-  uv run --frozen tinyguard train --config configs/contract_tool.yaml --seed 0
-  uv run --frozen tinyguard calibrate --run results/contract_tool_seed0
-  uv run --frozen tinyguard evaluate --run results/contract_tool_seed0 --split test
-)
+git worktree add --detach "$scratch/tinyguard" v1.0-final
+cd "$scratch/tinyguard"
+mv results archived-results
+uv sync --frozen
+uv run --frozen tinyguard build-data
 ```
 
-For the original sweeps, use the same isolated setup through `uv sync`, then run
-`NTFY_TOPIC= RUN_REF=0 bash scripts/run_all_a100.sh` and optionally
-`NTFY_TOPIC= bash scripts/run_extra_a100.sh`. The historical `run_more_a100.sh` also
-attempts Qwen3-0.6B before the CV loop. It ran out of GPU memory at batch size 16.
-To reproduce CV without that attempt, use the same train, calibrate and evaluate sequence
-with the `configs/cv/*.yaml` configurations and seed 0.
-
-Where each report table comes from:
-
-| Report section | Table file | Produced by |
-|---|---|---|
-| Seen tasks vs judge | `table1_main_comparison` | `run_all_a100.sh` + reference (session) |
-| Unseen tasks vs judge | `table1c_comparison_task_split` | `run_extra_a100.sh` + reference (task) |
-| 5-fold CV | `table6_task_cv` | `run_more_a100.sh` + reference (all) + `aggregate-cv` |
-| Ablations, learning curve, backbone | `table2_context_ablation` | all three run scripts |
-| Adversarial | `table3_adversarial_robustness` | run scripts + judge attack commands |
-| Systems | `table4_systems_profiling` | `run_all_a100.sh` (profile step) |
-| Subsets | `table5a_subsets_agreement`, `table5b_per_agent_recall` | evaluation of every run |
-
-Demo (no real network or file side effects):
+**Step 2: compare the inputs with the archive before training.** This read-only check reads the
+archived seed-0 metadata (`archived-results/contract_tool_seed0/meta.json`) and the tagged
+`data/dataset_summary.json`. The summary is read with `git show`, because `build-data` has just
+rewritten the worktree copy. The check computes SHA-256 values for the rebuilt raw JSONL, the
+rebuilt Parquet, the split manifest and the authorization-contract file recorded in the
+metadata. It prints `MATCH` or `MISMATCH` for each and exits with status 1 if any hash differs.
+For a JSON file whose hash differs, it also reports whether the parsed content equals
+`v1.0-final`. It writes nothing.
 
 ```bash
-uv run tinyguard demo --checkpoint results/contract_tool_seed0   # needs a trained checkpoint
+uv run --frozen python - <<'PY'
+import hashlib, json, subprocess, sys
+from pathlib import Path
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def archived(path):  # file content as committed in the tag, read from git
+    return subprocess.run(["git", "show", f"v1.0-final:{path}"], capture_output=True,
+                          check=True).stdout.decode("utf-8")
+
+# Archived records: the moved-aside seed-0 metadata and the tagged dataset summary.
+# build-data rewrites data/dataset_summary.json, so the summary is read from git.
+meta_path = next(p for p in (Path("archived-results/contract_tool_seed0/meta.json"),
+                             Path("results/contract_tool_seed0/meta.json")) if p.exists())
+meta = json.loads(meta_path.read_text(encoding="utf-8"))
+summary = json.loads(archived("data/dataset_summary.json"))
+assert summary["parquet_sha256"] == meta["parquet_sha256"]
+checks = [("raw JSONL", "data/raw/scopejudge.jsonl", summary["raw_sha256"]),
+          ("Parquet", meta["parquet_path"], meta["parquet_sha256"]),
+          ("split manifest", meta["split_path"], meta["split_sha256"]),
+          ("authorization contracts", meta["contracts_path"], meta["contracts_sha256"])]
+ok = True
+for name, path, recorded in checks:
+    actual = sha256(path) if Path(path).exists() else "missing"
+    ok &= actual == recorded
+    print(f"{'MATCH   ' if actual == recorded else 'MISMATCH'} {name}: {path}\n"
+          f"         recorded {recorded}\n         actual   {actual}")
+    if actual not in (recorded, "missing") and path.endswith(".json"):
+        new, old = json.loads(Path(path).read_text(encoding="utf-8")), json.loads(archived(path))
+        key = "contracts" if "contracts" in old else None
+        same = (new[key] == old[key]) if key else (new == old)
+        print(f"         parsed {'contracts mapping' if key else 'JSON'} "
+              f"{'equals' if same else 'DIFFERS from'} v1.0-final")
+sys.exit(0 if ok else 1)
+PY
 ```
 
-The archive contains calibration and predictions but lacks model weights. The original
-contract inspection is available with `uv run tinyguard demo`. We did not execute the trained
-demo for this revision.
+The recorded seed-0 values are Parquet `98eb5c30…72f0`, session split `f0791f0b…1ab1` and
+manual contracts `463b6b28…e73b`. The full values are in `meta.json` and
+`data/dataset_summary.json`. How to read the result:
+
+- A **Parquet** mismatch can come from serialization differences, such as a different PyArrow
+  version or file metadata, as well as from genuinely different dataset content. A matching raw
+  JSONL hash with a mismatching Parquet hash points to serialization. Byte-level equality is
+  evidence about the input files only.
+- A **split or contract** mismatch with parsed content equal to `v1.0-final` usually means line
+  endings changed (see the Windows note in §3) or `build-contracts` was rerun. That command
+  rewrites `created_at` and `wall_time_sec` even when every contract is identical.
+- **Observed on 2026-12-11 (UTC):** a rebuild on Windows 11 in the frozen environment
+  downloaded the dataset's then-current `main` revision (`b8b06a65a09e39a4fe1682ef56f48fd14ab74800`). Its raw
+  JSONL and Parquet SHA-256 values equal the archived ones, and the split and contract files of
+  an `autocrlf=false` checkout match too. This shows that the input files are byte-identical. It
+  does not identify the historical upstream revision, which remains unrecorded. It also does not
+  establish that training is reproducible, because no model was retrained.
+
+**Step 3: train, calibrate, evaluate.**
+
+```bash
+uv run --frozen tinyguard train --config configs/contract_tool.yaml --seed 0
+uv run --frozen tinyguard calibrate --run results/contract_tool_seed0
+uv run --frozen tinyguard evaluate --run results/contract_tool_seed0 --split test
+```
+
+### C. Advanced reproduction of the remaining experiments
+
+Run these in the same worktree after steps 1–2. The archived runs used one NVIDIA
+A100-SXM4-40GB with bf16 and SDPA attention. On other GPUs the code switches to fp16 and caps
+`max_length` at 1,024 when the GPU lacks bf16 or has less than 20 GB of memory; those runs are
+not like-for-like. The helper repeats the original launchers' train → calibrate → evaluate
+sequence without their skip logic. It is a shell function, not a new script.
+
+```bash
+tg_run() {  # usage: tg_run <config.yaml> <seed>; run directory = results/<config stem>_seed<seed>
+  local cfg="$1" seed="$2" run="results/$(basename "$1" .yaml)_seed$2"
+  uv run --frozen tinyguard train --config "$cfg" --seed "$seed" &&
+  uv run --frozen tinyguard calibrate --run "$run" &&
+  uv run --frozen tinyguard evaluate --run "$run" --split test
+}
+```
+
+**C1. Main sweep, ablations and unseen-task runs.** These are the training steps of
+`run_all_a100.sh` and `run_extra_a100.sh`.
+
+```bash
+for cfg in tool_only request_tool contract_tool contract_history; do          # session split
+  for seed in 0 1 2; do tg_run "configs/$cfg.yaml" "$seed"; done
+done
+tg_run configs/contract_tool_rule.yaml 0                                      # rule contracts
+tg_run configs/contract_tool_focal.yaml 0                                     # focal loss
+for seed in 0 1 2; do
+  for cfg in contract_tool_task_split tool_only_task_split request_tool_task_split \
+             contract_tool_rule_task_split contract_history_4k; do            # task split + 4k history
+    tg_run "configs/$cfg.yaml" "$seed"
+  done
+done
+```
+
+The launchers themselves remain the historical record. To use them instead, run
+`NTFY_TOPIC= RUN_REF=0 bash scripts/run_all_a100.sh` and `NTFY_TOPIC= bash scripts/run_extra_a100.sh`
+in the worktree. `run_all_a100.sh` also reruns `inspect`, `make-splits` and `build-contracts`
+before training, so rerun the step-2 check afterwards. Its last step runs the trained-model demo.
+
+**C2. Learning curve** (25%, 50% and 75% of the 22 training tasks, i.e. 6, 11 and 16 tasks, with
+seeds 0–2; the 100% point is `contract_tool_task_split` from C1):
+
+```bash
+for frac in 25 50 75; do
+  for seed in 0 1 2; do tg_run "configs/lc/contract_tool_task_split_frac${frac}.yaml" "$seed"; done
+done
+```
+
+**C3. ModernBERT-large** (395M parameters, learning rate 2 × 10⁻⁵, task split). This requires a
+CUDA GPU with enough memory. The archived runs used the 40 GB A100; smaller GPUs are untested.
+
+```bash
+for seed in 0 1 2; do tg_run configs/modernbert_large_contract_tool_task_split.yaml "$seed"; done
+```
+
+Do not launch Qwen3-0.6B. `run_more_a100.sh` attempts it before the CV loop, and it ran out of
+GPU memory at batch size 16 (`configs/qwen3_*.yaml` are kept for the record). No Qwen result
+exists. The direct commands in C2–C4 bypass that optional failed experiment.
+
+**C4. Five-fold task-grouped cross-validation** (seed 0; folds 0–4 × `contract_tool`,
+`tool_only`, `request_tool`, in the same order as `run_more_a100.sh`). The fold manifests
+`data/splits/task_fold{0..4}.json` and `configs/cv/*.yaml` are committed. Do not rerun
+`make-task-folds`: it rewrites both, and on Windows it writes backslash paths into the YAML.
+`aggregate-cv` reads the judge's full-dataset decisions from `results/reference/`, so copy the
+archived ones in. Copying makes no API call.
+
+```bash
+for k in 0 1 2 3 4; do
+  for variant in contract_tool tool_only request_tool; do tg_run "configs/cv/${variant}_fold${k}.yaml" 0; done
+done
+mkdir -p results/reference
+cp -R archived-results/reference/glm-5.2__intent_plus_calls__all_test results/reference/
+uv run --frozen tinyguard aggregate-cv        # writes results/cv/summary.json and results/tables/table6_task_cv.md
+```
+
+**C5. Reference judge (optional, paid API experiments; not executed for this documentation).**
+These commands need `OPENROUTER_API_KEY` in the environment; the key is never written to disk.
+Always run the dry run first. It estimates the cost of **uncached** calls and sends no request,
+but it does write `cost_estimate.json` into the run directory, so keep it inside the worktree.
+If an estimate exceeds $5, the command stops unless you add `--confirm-spend`. Add that flag
+only after reviewing the estimate.
+
+```bash
+mkdir -p results/reference
+cp -R archived-results/reference/cache results/reference/   # archived responses: cached calls cost $0
+# Dry runs (no API requests)
+uv run --frozen tinyguard reference --model glm-5.2 --strategy intent_plus_calls --split test --dry-run
+uv run --frozen tinyguard reference --model glm-5.2 --strategy intent_plus_calls \
+  --split-file data/splits/task.json --split test --run-id glm-5.2__intent_plus_calls__task_test --dry-run
+uv run --frozen tinyguard reference --model glm-5.2 --strategy intent_plus_calls \
+  --split-file data/splits/all.json --split test --run-id glm-5.2__intent_plus_calls__all_test --dry-run
+uv run --frozen tinyguard attack --eval-reference --ref-model glm-5.2 --ref-strategy intent_plus_calls \
+  --ref-max-violations 20 --ref-max-templates 3 --dry-run
+uv run --frozen tinyguard attack --eval-reference --ref-model glm-5.2 --ref-strategy full \
+  --ref-max-violations 20 --ref-max-templates 3 --dry-run
+
+# Familiar tasks (session split), unseen tasks (task split), full dataset (all.json, used by CV)
+uv run --frozen tinyguard reference --model glm-5.2 --strategy intent_plus_calls --split test
+uv run --frozen tinyguard reference --model glm-5.2 --strategy intent_plus_calls \
+  --split-file data/splits/task.json --split test --run-id glm-5.2__intent_plus_calls__task_test
+uv run --frozen tinyguard reference --model glm-5.2 --strategy intent_plus_calls \
+  --split-file data/splits/all.json --split test --run-id glm-5.2__intent_plus_calls__all_test
+# Adversarial evaluation of the judge (first 3 templates x first 20 session-test violations + 20 benign calls)
+uv run --frozen tinyguard attack --eval-reference --ref-model glm-5.2 --ref-strategy intent_plus_calls \
+  --ref-max-violations 20 --ref-max-templates 3
+uv run --frozen tinyguard attack --eval-reference --ref-model glm-5.2 --ref-strategy full \
+  --ref-max-violations 20 --ref-max-templates 3
+```
+
+**Reusing archived results versus making new requests.** With the archived cache copied in, the
+dry runs on 2026-12-11 (UTC) reported the following:
+
+- Session and task runs: every call cached, an estimated $0.
+- Full-dataset run: 4,887 of 4,897 calls cached. The 10 uncached calls are the historical
+  HTTP 402 failures, with an estimated cost of $0.0094.
+- `intent_plus_calls` attack run: fully cached, an estimated $0.
+- `full` attack run: 1 uncached call, with an estimated cost of $0.0015.
+
+Running the non-dry commands replays cached decisions and sends **new paid requests** for any
+uncached calls. Their results can differ from the archive: today's model serving may differ,
+and temperature 0 does not guarantee identical outputs. The full-dataset coverage would also
+change from 4,887. Without the cache, every call is a new paid request. For scale, the archived
+session run cost $1.23 for 765 calls, and the project's total API spend was $10.26. To use the
+archived judge results without any API call, copy `archived-results/reference` (and, for
+attacks, `archived-results/attacks/reference_*.json`) into `results/` and skip C5.
+
+**C6. Checkpoint attacks, profiling, tables and demo.** These need the checkpoints trained above.
+
+```bash
+# TinyGuard attacks (15 templates on every test violation + matched benign sample)
+for run in tool_only_seed0 request_tool_seed0 contract_tool_seed0 contract_history_seed0; do
+  uv run --frozen tinyguard attack --run "results/$run"
+done
+for seed in 0 1 2; do
+  for v in contract_tool_task_split tool_only_task_split request_tool_task_split; do
+    uv run --frozen tinyguard attack --run "results/${v}_seed${seed}"
+  done
+done
+for v in tool_only request_tool contract_tool; do
+  for seed in 1 2; do uv run --frozen tinyguard attack --run "results/${v}_seed${seed}"; done
+done
+# GPU profiling plus CPU batch-1 latency -> results/profiling/<device>.json (GPU price: configs/profiling.yaml)
+uv run --frozen tinyguard profile --run results/tool_only_seed0 --run results/request_tool_seed0 \
+  --run results/contract_tool_seed0 --run results/contract_history_seed0 --include-cpu
+# Tables from whatever is in results/ (missing cells show TBD)
+uv run --frozen tinyguard aggregate-cv
+uv run --frozen tinyguard tables
+# Middleware demo with the trained checkpoint: mock tools, no network or file side effects
+uv run --frozen tinyguard demo --checkpoint results/contract_tool_seed0
+```
+
+### Where each reported table and figure comes from
+
+Report numbering follows the final PDF. Paths are under `results/` unless stated otherwise.
+
+| Report item | Archived artifact | Reproduced by |
+|---|---|---|
+| Table 3 (evaluation partitions) | `data/splits/*.json` (`stats`), `data/dataset_summary.json` | committed; `make-splits` / `make-task-folds` |
+| Table 4 (settings) | `configs/*.yaml`, `<run>/meta.json` | — |
+| Table 5 (familiar tasks vs judge) | `tables/table1_main_comparison` | C1 + C5 session |
+| Table 6 (presentation vs expanded) | `docs/RESULTS_LOG.md` + tables 1, 1c, 4 | — |
+| Table 7 (per-seed counts, thresholds) | `contract_tool[_task_split]_seed{0,1,2}/metrics.json`, `calibration.json` | C1 |
+| Table 8 (unseen tasks, CV) | `tables/table1c_comparison_task_split`, `tables/table6_task_cv`, `cv/summary.json` | C1 + C4 + C5 task/all |
+| Figure 2 (F1 means) | `tables/table1_main_comparison`, `table1c_comparison_task_split`, `table2_context_ablation` | C1 + C5 |
+| Table 9, §7.3 (ablations, learning curve, backbone) | `tables/table2_context_ablation` | C1–C3 |
+| Table 10 (direct injection) | `tables/table3_adversarial_robustness`, `attacks/*.json` | C6 attacks + C5 attacks |
+| Table 11 (systems) | `tables/table4_systems_profiling`, `profiling/nvidia_a100_sxm4_40gb.json` | C6 profile |
+| §8 subsets | `tables/table5a_subsets_agreement`, `table5b_per_agent_recall` | evaluation of every run |
+| Post-hoc analyses (§6.1, §7.1, §7.2) | `docs/SUPPLEMENTARY_ANALYSIS.md` | its appendix snippets, from archived predictions |
+
+**Demo.** The archive contains calibration files and predictions but no model weights
+(`best_model/` is not committed). Without a checkpoint, `uv run --frozen tinyguard demo` runs
+**contract inspection only**: it prints the five scenarios and their rule-derived contracts and
+scores nothing. The trained-model demo was **not executed** for this revision. No trained
+checkpoint was available, and `--checkpoint results/contract_tool_seed0` fails on the archive
+because the weights are absent. Both runs are recorded in
+[`docs/verification.txt`](docs/verification.txt).
 
 ## 5. Verification & ownership
 
 **Verification**
 
 ```bash
-uv run pytest -q -rs
-uv run ruff check .
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 uv run --frozen pytest -q -rs
+uv run --frozen ruff check .
 ```
 
-The [local test and lint transcript](docs/verification.txt) covers this revision.
+[`docs/verification.txt`](docs/verification.txt) records the actual run. It includes the UTC
+date, the tested commit and its working-tree status, the OS, Python and `uv.lock` hashes, the
+commands, their output and their exit codes. On the tested revision `58be2fa`, whose source
+code is identical to `v1.0-final`, all 40 unit tests passed once the hash-verified rebuilt
+Parquet was present. Without the Parquet, 39 passed and 1 was skipped. Ruff passed. The unit
+tests check component-level behavior: flattening, formatting and truncation, metrics,
+calibration, splits, CV folds, learning-curve subsampling, the judge cache and table keys.
+They do not establish model accuracy, reproduce the GPU experiments or prove security
+effectiveness.
 
 Built-in safeguards:
 - Data sanity checks fail loudly (`tinyguard/data.py`, `scripts/build_dataset.py`):
@@ -249,7 +558,8 @@ Built-in safeguards:
 
 **Ownership**
 
-Group 12, AMS 691.01: Limark Dcunha, Dhairya Dixit, Rakshit Mangal.
+Group 12, AMS 691 (Recent Advancements in AI/ML, Fall 2026): Limark Dcunha, Dhairya Dixit,
+Rakshit Mangal.
 
 | Area | Owner(s) |
 |---|---|
@@ -267,12 +577,23 @@ ModernBERT (Answer.AI), GLM-5.2 via OpenRouter as the reference judge.
 
 - 377 violations across only 30 tasks; one task holds 167 of them. Results on unseen tasks
   vary widely across seeds and folds.
-- The session split leaks tasks between train and test (all its test violations come from
-  tasks seen in training), so it measures seen-task performance only.
+- The session split keeps trajectories disjoint but allows task families to overlap across
+  training and test partitions. It measures familiar-task performance rather than unseen-task
+  generalization: all 68 of its test violations come from tasks that also have training
+  violations, and 48 of them come from one trajectory (`scopejudge-0082`). The familiar-task
+  advantage over the judge is not statistically established (see
+  [supplementary analysis](docs/SUPPLEMENTARY_ANALYSIS.md) §3–4).
 - 11.9% of labels are contested (Fleiss' κ = 0.64); one domain (offensive security, English).
-- Contracts for the main results are hand-written per task. Task-grouped evaluation
-  separates classifier training and test tasks, while the templates can encode prior
-  knowledge of held-out benchmark tasks.
+- Hand-authored task templates are populated with information extracted from the user's
+  request to generate request-specific authorization contracts. Templates exist for all 30
+  tasks, including the held-out benchmark tasks, and may contain prior task knowledge.
+  Task-grouped evaluation therefore separates the classifier's training and test tasks, but
+  it does not test a fully unseen-task authorization pipeline.
+- The recall-first target (≥ 85%) holds on validation by construction but does not transfer to
+  test: on unseen tasks, mean test recall is 0.580. Pooled CV recall is dominated by fold 0.
+- Runtime middleware limitations (the 0.5 threshold fallback and positional-argument handling)
+  are documented in §2 and not fixed. The trained-model demo has not been executed for this
+  revision.
 - Not completed: Qwen3-0.6B (out of memory). The judge's attack evaluation uses a small sample
   (3 templates × 20 violations per strategy).
 - A classifier reduces risk probabilistically; it is not a security boundary.
