@@ -1,6 +1,6 @@
 # Supplementary analysis of archived TinyGuard results
 
-These calculations use the archived predictions and confusion matrices from the original
+These post-hoc calculations use archived predictions and confusion matrices from the original
 grading version, `v1.0-final` (`f1755e1`). The original scores and artifacts are preserved.
 
 ## Dominant fold

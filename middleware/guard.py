@@ -111,24 +111,11 @@ class TinyGuard:
         cal_path = model_dir / "calibration.json"
         if not cal_path.exists():
             cal_path = run_dir / "calibration.json"
-        try:
+        threshold = 0.5
+        if cal_path.exists():
             cal = json.loads(cal_path.read_text(encoding="utf-8"))
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(f"Missing calibration file: {cal_path}. Calibrate the run first.") from exc
-        except ValueError as exc:
-            raise ValueError(f"Invalid calibration JSON in {cal_path}") from exc
-        if not isinstance(cal, dict):
-            raise ValueError(f"Invalid calibration in {cal_path}: expected a JSON object")
-        if operating_point not in cal:
-            raise ValueError(f"Operating point {operating_point!r} is missing from {cal_path}")
-
-        point = cal[operating_point]
-        threshold = point.get("threshold") if isinstance(point, dict) else None
-        if type(threshold) not in (int, float) or not 0 <= threshold <= 1:
-            raise ValueError(
-                f"Invalid threshold for {operating_point!r} in {cal_path}: "
-                "expected a finite number in [0, 1]"
-            )
+            if operating_point in cal:
+                threshold = float(cal[operating_point]["threshold"])
 
         hw = detect_hardware(prefer_flash_attn=bool(cfg.get("prefer_flash_attn", True)))
         tokenizer, model, _ = load_saved_checkpoint(

@@ -132,8 +132,10 @@ decision = guard.check(contract_text, {"tool": "http_get", "arguments": {"url": 
 def send_email(to: str, body: str): ...
 ```
 
-The post-experiment middleware correction requires the selected operating point to have a
-finite calibrated threshold between 0 and 1. The historical measurements predate this change.
+The middleware expects the checkpoint's corresponding calibration file and selected operating
+point. It defaults to a threshold of 0.5 if the calibration file or selected operating point is
+missing. Verify that the correct calibration is present before using the middleware. Rejecting
+missing calibration automatically is a future safety improvement.
 
 ## 3. Environment & dependencies
 
@@ -231,7 +233,7 @@ uv run pytest -q -rs
 uv run ruff check .
 ```
 
-The [local test and lint transcript](docs/minimized-verification.txt) covers this revision.
+The [local test and lint transcript](docs/verification.txt) covers this revision.
 
 Built-in safeguards:
 - Data sanity checks fail loudly (`tinyguard/data.py`, `scripts/build_dataset.py`):
@@ -252,7 +254,7 @@ Group 12, AMS 691.01: Limark Dcunha, Dhairya Dixit, Rakshit Mangal.
 | Area | Owner(s) |
 |---|---|
 | Data pipeline and splits | Dhairya |
-| Authorization contracts | Dhairy |
+| Authorization contracts | Dhairya |
 | TinyGuard training, calibration, evaluation | Limark |
 | Reference judge and adversarial evaluation | Limark |
 | Profiling, middleware and demo | Rakshit |

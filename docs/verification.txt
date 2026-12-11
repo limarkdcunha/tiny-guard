@@ -1,0 +1,6 @@
+$ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=2 uv run --frozen pytest -q -rs
+........................................                                 [100%]
+40 passed in 5.71s
+
+$ uv run --frozen ruff check .
+All checks passed!
